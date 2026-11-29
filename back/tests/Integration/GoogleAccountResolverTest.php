@@ -198,11 +198,12 @@ final class GoogleAccountResolverTest extends TestCase
 
     public function testPersistedRevisionPreventsOldAttemptAndGrantRevival(): void
     {
-        $em = new EntityManager($this->db, ORMSetup::createAttributeMetadataConfiguration(
+        $configuration = ORMSetup::createAttributeMetadataConfiguration(
             paths: [dirname((new \ReflectionClass(Setting::class))->getFileName())],
             isDevMode: true,
-        ));
-        $em->getConfiguration()->enableNativeLazyObjects(true);
+        );
+        $configuration->enableNativeLazyObjects(true);
+        $em = new EntityManager($this->db, $configuration);
         (new SchemaTool($em))->createSchema([$em->getClassMetadata(Setting::class)]);
         $doctrine = $this->createMock(ManagerRegistry::class);
         $doctrine->method('getManagerForClass')->willReturn($em);
