@@ -1,3 +1,3 @@
-# GoogleLogin (app)
+# GoogleLogin App
 
-Point d'intégration SvelteKit du module. Importer les composants et services ici ; aucune route applicative n'est imposée.
+Module facultatif : LoginAction.svelte, flow.ts, callback SvelteKit, traductions FR/EN. Le transport session appartient à App. Voir la documentation dev pour les limites et CT.

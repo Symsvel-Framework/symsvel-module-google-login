@@ -25,3 +25,35 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: find back/src back/tests Migration -name '*.php' -print0 | xargs -0 -r -n 1 php -l
       - run: composer qa
+
+  app-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-app
+          ref: feat/external-app-login
+          path: assembled-app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: assembled-app/package-lock.json
+      - name: Assemble Google Login module
+        run: |
+          mkdir -p assembled-app/src/lib/modules/google-login/routes/google-login/callback assembled-app/src/routes/google-login/callback assembled-app/src/lib/translations/google-login
+          cp app/src/lib/modules/google-login/*.ts app/src/lib/modules/google-login/*.svelte assembled-app/src/lib/modules/google-login/
+          cp app/src/lib/translations/*.ts assembled-app/src/lib/translations/google-login/
+          cp app/src/routes/google-login/callback/+page.svelte assembled-app/src/lib/modules/google-login/routes/google-login/callback/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/google-login/routes/google-login/callback/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/google-login/callback/+page.svelte
+          cp app/tests/google-login.test.ts assembled-app/src/lib/modules/google-login/flow.test.ts
+      - name: Check assembled App
+        working-directory: assembled-app
+        run: |
+          npm ci
+          npm run format
+          npm run check
+          npm run lint
+          npm run build
+          npm run test:unit -- --run --project server
