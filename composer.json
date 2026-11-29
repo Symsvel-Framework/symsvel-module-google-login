@@ -11,7 +11,9 @@
         "doctrine/dbal": "^4.0",
         "doctrine/migrations": "^3.9",
         "symsvel-framework/module-settings": "dev-dev",
-        "symfony/cache": "^8.1"
+        "symfony/cache": "^8.1",
+        "symsvel-framework/module-auth": "dev-dev",
+        "symsvel-framework/module-users": "dev-dev"
     },
     "autoload": {
         "psr-4": {
@@ -50,6 +52,22 @@
         {
             "type": "vcs",
             "url": "https://github.com/Symsvel-Framework/symsvel-module-acls.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-auth.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-users.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-mails.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-languages.git"
         }
     ]
 }

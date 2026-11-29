@@ -2,10 +2,13 @@
     "schema": 1,
     "name": "GoogleLogin",
     "dependencies": {
-        "settings": "*"
+        "settings": "*",
+        "auth": "*",
+        "users": "*"
     },
     "tables": [
-        "symsvel_google_login_attempts"
+        "symsvel_google_login_attempts",
+        "symsvel_google_login_identities"
     ],
     "components": {
         "back": "back",

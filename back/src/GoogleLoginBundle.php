@@ -9,6 +9,9 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use SymSvel\Module\GoogleLogin\Authorization\GoogleAttemptStore;
+use SymSvel\Module\GoogleLogin\Identity\GoogleIdentityStore;
+use SymSvel\Module\GoogleLogin\Identity\GoogleAccountResolver;
+use SymSvel\Module\GoogleLogin\Identity\GoogleSecurityContributor;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleOidcClient;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleSignatureVerifier;
 use SymSvel\Module\GoogleLogin\Oidc\LibraryGoogleSignatureVerifier;
@@ -27,6 +30,11 @@ final class GoogleLoginBundle extends AbstractBundle
             ->setArgument('$cache', new Reference('cache.app'));
         $builder->setAlias(GoogleSignatureVerifier::class, LibraryGoogleSignatureVerifier::class);
         $builder->register(GoogleOidcClient::class)->setAutowired(true);
+        foreach ([GoogleIdentityStore::class, GoogleAccountResolver::class, GoogleSecurityContributor::class] as $service) {
+            $builder->register($service)->setAutowired(true)
+                ->setArgument('$db', new Reference('doctrine.dbal.default_connection'));
+        }
+        $builder->getDefinition(GoogleSecurityContributor::class)->addTag('symsvel.auth.app_principal_security_contributor');
         // Routes and the Auth provider are deliberately not registered until
         // the Users association and full browser lifecycle have been tested.
     }

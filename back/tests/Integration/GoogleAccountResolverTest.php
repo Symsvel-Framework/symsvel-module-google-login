@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SymSvel\Module\GoogleLogin\Tests\Integration;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
+use DoctrineMigrations\Version20261129103901;
+use DoctrineMigrations\Version20261129104001;
+use PHPUnit\Framework\TestCase;
+use SymSvel\Module\Auth\Identity\TransactionalPrincipalStatus;
+use SymSvel\Module\Auth\Token\DbalTokenStore;
+use SymSvel\Module\Auth\Token\TokenSessionRevoker;
+use SymSvel\Module\Auth\Token\TokenSubject;
+use SymSvel\Module\GoogleLogin\Authorization\GoogleAttemptStore;
+use SymSvel\Module\GoogleLogin\Identity\GoogleAccountResolver;
+use SymSvel\Module\GoogleLogin\Identity\GoogleIdentityStore;
+use SymSvel\Module\GoogleLogin\Identity\GoogleSecurityContributor;
+use SymSvel\Module\GoogleLogin\Oidc\GoogleIdentity;
+use SymSvel\Module\Users\Auth\UserPasswordResetIdentity;
+use SymSvel\Module\Users\Service\UserAdministration;
+
+final class GoogleAccountResolverTest extends TestCase
+{
+    private Connection $db;
+    private GoogleIdentityStore $identities;
+    private GoogleAccountResolver $resolver;
+    private UserAdministration $users;
+    private UserPasswordResetIdentity $mailboxes;
+    private \DateTimeImmutable $now;
+
+    protected function setUp(): void
+    {
+        $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->db->executeStatement('PRAGMA foreign_keys = ON');
+        $schema = new Schema();
+        $table = $schema->createTable('symsvel_users');
+        $table->addColumn('id', 'integer', ['autoincrement' => true]);
+        $table->addColumn('email', 'string', ['length' => 254]);
+        $table->addColumn('password_hash', 'string', ['length' => 255]);
+        $table->addColumn('enabled', 'boolean');
+        foreach (['language', 'email_verified_at', 'anonymized_at'] as $column) $table->addColumn($column, 'string', ['notnull' => false]);
+        $table->addColumn('created_at', 'string');
+        $table->setPrimaryKey(['id']);
+        $table->addUniqueIndex(['email']);
+        foreach (['20261129103901', '20261129104001'] as $version) {
+            require_once dirname(__DIR__, 3).'/Migration/Version'.$version.'.php';
+            $class = 'DoctrineMigrations\\Version'.$version;
+            (new $class($this->db, new \Psr\Log\NullLogger()))->up($schema);
+        }
+        foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) $this->db->executeStatement($sql);
+        $this->users = new UserAdministration($this->db, new TokenSessionRevoker(new DbalTokenStore($this->db)));
+        $this->mailboxes = new UserPasswordResetIdentity($this->db);
+        $status = new class($this->db) implements TransactionalPrincipalStatus {
+            public function __construct(private Connection $db) {}
+            public function isActive(TokenSubject $subject): bool {
+                return $subject->context === 'app' && $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = 1 AND email_verified_at IS NOT NULL AND anonymized_at IS NULL', [$subject->id]) !== false;
+            }
+            public function lockActive(TokenSubject $subject): bool {
+                if (!$this->db->isTransactionActive()) throw new \LogicException('Missing owner transaction.');
+                $this->db->executeStatement('UPDATE symsvel_users SET id = id WHERE id = ?', [$subject->id]);
+                return $this->isActive($subject);
+            }
+        };
+        $this->identities = new GoogleIdentityStore($this->db);
+        $this->resolver = new GoogleAccountResolver($this->db, $this->identities, $this->users, $this->mailboxes, $status);
+        $this->now = new \DateTimeImmutable('2026-11-29T09:40:00Z');
+    }
+
+    private function identity(string $sub, string $email): GoogleIdentity
+    {
+        return GoogleIdentity::fromVerifiedClaims(['iss' => 'https://accounts.google.com', 'aud' => 'client', 'nonce' => 'nonce',
+            'iat' => $this->now->getTimestamp(), 'exp' => $this->now->getTimestamp() + 3600, 'sub' => $sub,
+            'email' => $email, 'email_verified' => true], 'client', 'nonce', $this->now);
+    }
+
+    private function login(GoogleIdentity $identity, bool $registration = true, bool $config = true): ?TokenSubject
+    {
+        return $this->resolver->resolve($identity, $registration, $this->now, static fn (): bool => $config);
+    }
+
+    public function testNewAccountAndStableSubjectWithoutImplicitEmailLink(): void
+    {
+        $identity = $this->identity('A', 'first@gmail.com');
+        self::assertNull($this->login($identity, false));
+        self::assertNull($this->login($identity, true, false));
+        self::assertNull($this->login($this->identity('external', 'person@example.test')));
+        $subject = $this->login($identity);
+        self::assertNotNull($subject);
+        $row = $this->db->fetchAssociative('SELECT * FROM symsvel_users WHERE id = ?', [$subject->id]);
+        self::assertNotNull($row['email_verified_at']);
+        self::assertSame('argon2id', password_get_info($row['password_hash'])['algoName']);
+        self::assertEquals($subject, $this->login($this->identity('A', 'changed@gmail.com'), false));
+        self::assertNull($this->login($this->identity('B', 'first@gmail.com')));
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
+        self::assertSame('first@gmail.com', $this->db->fetchOne('SELECT email FROM symsvel_users WHERE id = ?', [$subject->id]));
+        self::assertNotSame('A', $this->db->fetchOne('SELECT subject_hash FROM symsvel_google_login_identities'));
+        $this->db->update('symsvel_users', ['enabled' => 0], ['id' => $subject->id]);
+        self::assertNull($this->login($identity));
+        $this->db->update('symsvel_users', ['enabled' => 1, 'anonymized_at' => '2026-11-29'], ['id' => $subject->id]);
+        self::assertNull($this->login($identity));
+    }
+
+    public function testExplicitAssociationRequiresActiveAccountAndAuthorization(): void
+    {
+        $id = $this->users->invite('existing@gmail.com', $this->now);
+        $subject = new TokenSubject('app', $id);
+        $identity = $this->identity('A', 'existing@gmail.com');
+        self::assertNull($this->login($identity));
+        self::assertFalse($this->resolver->associate($identity, $subject, $this->now, static fn () => true));
+        self::assertTrue($this->mailboxes->confirmEmail($subject, hash('sha256', 'existing@gmail.com'), $this->now));
+        self::assertNull($this->login($identity));
+        self::assertFalse($this->resolver->associate($identity, new TokenSubject('bo', $id), $this->now, static fn () => true));
+        self::assertFalse($this->resolver->associate($identity, $subject, $this->now, static fn () => false));
+        self::assertTrue($this->resolver->associate($identity, $subject, $this->now, static fn () => true));
+        self::assertEquals($subject, $this->login($identity));
+        self::assertFalse($this->resolver->associate($this->identity('B', 'other@gmail.com'), $subject, $this->now, static fn () => true));
+        $other = $this->login($this->identity('B', 'other@gmail.com'));
+        self::assertNotNull($other);
+        self::assertFalse($this->resolver->associate($identity, $other, $this->now, static fn () => true));
+    }
+
+    public function testErasureAndPhysicalDeleteCascade(): void
+    {
+        $subject = $this->login($this->identity('A', 'first@gmail.com'));
+        $other = $this->login($this->identity('B', 'second@gmail.com'));
+        self::assertNotNull($subject);
+        self::assertNotNull($other);
+        $attempts = new GoogleAttemptStore($this->db, str_repeat('s', 32));
+        self::assertNotNull($attempts->start(str_repeat('a', 43), str_repeat('b', 64), '127.0.0.1', $this->now, 'link', $subject->id));
+        self::assertNotNull($attempts->start(str_repeat('a', 43), str_repeat('b', 64), '::1', $this->now, 'link', $other->id));
+        $contributor = new GoogleSecurityContributor($this->db);
+        $this->db->transactional(function () use ($contributor, $subject): void {
+            $contributor->eraseAppPrincipal($subject->id);
+        });
+        self::assertFalse($this->identities->hasIdentity($subject->id));
+        self::assertTrue($this->identities->hasIdentity($other->id));
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts'));
+        $this->db->delete('symsvel_users', ['id' => $other->id]);
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_identities'));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts'));
+        $this->expectException(\LogicException::class);
+        $contributor->eraseAppPrincipal($subject->id);
+    }
+}
