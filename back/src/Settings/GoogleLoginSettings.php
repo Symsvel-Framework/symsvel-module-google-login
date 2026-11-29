@@ -21,6 +21,12 @@ final readonly class GoogleLoginSettings
     {
         $origin = $this->explicitAppOrigin ?? ($_SERVER['SYMSVEL_APP_ORIGIN'] ?? $_ENV['SYMSVEL_APP_ORIGIN'] ?? getenv('SYMSVEL_APP_ORIGIN'));
         if (!is_string($origin)) return null;
-        return GoogleLoginConfiguration::fromSettings($this->settings->currentValues(self::KEYS, $lock), $origin, $this->environment);
+        try {
+            $snapshot = $this->settings->currentSnapshot(self::KEYS, $lock);
+        } catch (\DomainException) {
+            // A partially synchronized module must not start or finish login.
+            return null;
+        }
+        return GoogleLoginConfiguration::fromSettings($snapshot['values'], $origin, $this->environment, $snapshot['revision']);
     }
 }

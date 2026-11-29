@@ -7,6 +7,10 @@ namespace SymSvel\Module\GoogleLogin\Tests\Integration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\ORMSetup;
+use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\Persistence\ManagerRegistry;
 use DoctrineMigrations\Version20261129103901;
 use DoctrineMigrations\Version20261129104001;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +23,19 @@ use SymSvel\Module\GoogleLogin\Identity\GoogleAccountResolver;
 use SymSvel\Module\GoogleLogin\Identity\GoogleIdentityStore;
 use SymSvel\Module\GoogleLogin\Identity\GoogleSecurityContributor;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleIdentity;
+use SymSvel\Module\GoogleLogin\Identity\GoogleExternalProvider;
+use SymSvel\Module\GoogleLogin\Oidc\GoogleOidcClient;
+use SymSvel\Module\GoogleLogin\Oidc\GoogleSignatureVerifier;
+use SymSvel\Module\GoogleLogin\Settings\GoogleLoginSettings;
+use SymSvel\Module\GoogleLogin\Settings\GoogleLoginSettingProvider;
+use SymSvel\Module\Settings\Entity\Setting;
+use SymSvel\Module\Settings\Repository\SettingRepository;
+use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\SettingRegistry;
+use SymSvel\Module\Settings\Service\SettingKeyQualifier;
+use SymSvel\Module\Settings\Service\SettingSecretCipher;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use SymSvel\Module\Users\Auth\UserPasswordResetIdentity;
 use SymSvel\Module\Users\Service\UserAdministration;
 
@@ -178,5 +195,62 @@ final class GoogleAccountResolverTest extends TestCase
             self::assertNull($attempts->grantIdentity($reference, $subject->id, $config, $this->now));
         });
     }
-}
 
+    public function testPersistedRevisionPreventsOldAttemptAndGrantRevival(): void
+    {
+        $em = new EntityManager($this->db, ORMSetup::createAttributeMetadataConfiguration(
+            paths: [dirname((new \ReflectionClass(Setting::class))->getFileName())],
+            isDevMode: true,
+        ));
+        $em->getConfiguration()->enableNativeLazyObjects(true);
+        (new SchemaTool($em))->createSchema([$em->getClassMetadata(Setting::class)]);
+        $doctrine = $this->createMock(ManagerRegistry::class);
+        $doctrine->method('getManagerForClass')->willReturn($em);
+        $registry = new SettingRegistry([]);
+        $registry->registerOwned(new GoogleLoginSettingProvider(), 'google-login', new SettingKeyQualifier());
+        $manager = new SettingManager($registry, new SettingRepository($doctrine), $em, new SettingSecretCipher('settings-fixture-secret'));
+        $settings = new GoogleLoginSettings($manager, 'prod', 'https://app.example.test');
+        self::assertNull($settings->current());
+        foreach (['enabled' => '1', 'client_id' => '123-abc.apps.googleusercontent.com', 'client_secret' => 'test-secret', 'registration_enabled' => '1'] as $key => $value) {
+            $manager->set('google-login.'.$key, $value);
+        }
+        $manager->flush();
+        $initial = $settings->current();
+        self::assertNotNull($initial);
+        $attempts = new GoogleAttemptStore($this->db, str_repeat('s', 32));
+        $proof = str_repeat('p', 43);
+        $attempt = $attempts->start($proof, $initial->fingerprint(), '127.0.0.1', $this->now);
+        self::assertNotNull($attempt);
+        $pending = $attempts->start($proof, $initial->fingerprint(), '127.0.0.2', $this->now);
+        self::assertNotNull($pending);
+        $verifier = new class implements GoogleSignatureVerifier {
+            public array $claims = [];
+            public function verify(string $jwt, string $clientId): ?array { return $this->claims; }
+        };
+        $verifier->claims = ['iss' => 'https://accounts.google.com', 'aud' => $initial->clientId,
+            'nonce' => $attempt->authorization->nonce, 'sub' => 'google-fixture',
+            'iat' => $this->now->getTimestamp(), 'exp' => $this->now->getTimestamp() + 3600,
+            'email' => 'revision@gmail.com', 'email_verified' => true];
+        $http = new MockHttpClient(new MockResponse('{"id_token":"fixture-token"}'));
+        $provider = new GoogleExternalProvider($settings, $attempts, new GoogleOidcClient($http, $verifier), $this->resolver, $this->identities);
+        $grant = $provider->redeem('code', $attempt->authorization->state, $proof, $this->now);
+        self::assertNotNull($grant);
+        $allowed = fn (): bool => $this->db->transactional(fn (): bool => $provider->allows($grant->subject, $grant->reference, $this->now));
+        self::assertTrue($allowed());
+        $manager->set('google-login.enabled', '0');
+        $manager->flush();
+        self::assertNull($settings->current());
+        $manager->set('google-login.enabled', '1');
+        $manager->flush();
+        $restored = $settings->current();
+        self::assertNotNull($restored);
+        self::assertNotSame($initial->fingerprint(), $restored->fingerprint());
+        self::assertFalse($allowed());
+        self::assertNull($provider->redeem('code', $pending->authorization->state, $proof, $this->now));
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
+        self::assertSame(1, $http->getRequestsCount(), 'Old attempts must be rejected before network exchange.');
+        $manager->set('google-login.enabled', '1');
+        $manager->flush();
+        self::assertSame($restored->fingerprint(), $settings->current()?->fingerprint());
+    }
+}

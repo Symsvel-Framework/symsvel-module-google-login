@@ -11,11 +11,12 @@ final readonly class GoogleLoginConfiguration
         #[\SensitiveParameter] private string $clientSecret,
         public string $redirectUri,
         public bool $registrationEnabled,
+        private string $revision,
     ) {}
 
-    public static function fromSettings(array $values, string $appOrigin, string $environment): ?self
+    public static function fromSettings(array $values, string $appOrigin, string $environment, string $revision): ?self
     {
-        if (($values['google-login.enabled'] ?? null) !== '1') return null;
+        if (!preg_match('/^[a-f0-9]{64}$/D', $revision) || ($values['google-login.enabled'] ?? null) !== '1') return null;
         $id = $values['google-login.client_id'] ?? null;
         $secret = $values['google-login.client_secret'] ?? null;
         if (!is_string($id) || !preg_match('/^[A-Za-z0-9._-]{1,255}\.apps\.googleusercontent\.com$/D', $id)
@@ -25,7 +26,7 @@ final readonly class GoogleLoginConfiguration
         $parts = parse_url($appOrigin);
         if ($parts === false || !isset($parts['host'], $parts['scheme']) || (isset($parts['port']) && $parts['port'] < 1)) return null;
         if ($parts['scheme'] !== 'https' && ($environment !== 'dev' || !in_array($parts['host'], ['localhost', '127.0.0.1', '[::1]'], true))) return null;
-        return new self($id, $secret, $appOrigin.'/google-login/callback', ($values['google-login.registration_enabled'] ?? null) === '1');
+        return new self($id, $secret, $appOrigin.'/google-login/callback', ($values['google-login.registration_enabled'] ?? null) === '1', $revision);
     }
 
     public function secret(): string { return $this->clientSecret; }
@@ -33,7 +34,7 @@ final readonly class GoogleLoginConfiguration
     /** Changing any relevant persisted setting invalidates pending authorizations. */
     public function fingerprint(): string
     {
-        return hash_hmac('sha256', json_encode([$this->clientId, $this->redirectUri, $this->registrationEnabled], JSON_THROW_ON_ERROR), $this->clientSecret);
+        return hash_hmac('sha256', json_encode([$this->clientId, $this->redirectUri, $this->registrationEnabled, $this->revision], JSON_THROW_ON_ERROR), $this->clientSecret);
     }
 
     public function __debugInfo(): array

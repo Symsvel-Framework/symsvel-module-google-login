@@ -5,3 +5,5 @@ Dans Settings > Google Login : activation désactivée par défaut, identifiant 
 Ce lot n'expose encore aucune route. Ne pas activer avant intégration complète, CI et CT. Ne jamais transmettre le secret client dans une capture, un log ou une demande de support.
 
 Les nouvelles inscriptions Google seront limitées aux adresses vérifiées pour lesquelles Google est autorité de messagerie (Gmail ou Workspace). Si l'adresse existe déjà, l'utilisateur doit d'abord prouver le contrôle de son compte SymSvel ; aucune fusion automatique. Une suppression ou anonymisation effacera l'association. Avant de désinstaller Google Login, le contrôle des moyens de connexion alternatifs doit être validé ; la désinstallation n'est pas encore prise en charge fonctionnellement.
+
+Modifier un réglage Google Login invalide les autorisations de connexion temporaires antérieures, même si vous rétablissez ensuite la configuration initiale. Les sessions SymSvel déjà ouvertes suivent leur cycle de vie natif ; elles ne sont pas automatiquement fermées par cette opération.
