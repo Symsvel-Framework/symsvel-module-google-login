@@ -10,6 +10,8 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use SymSvel\Module\GoogleLogin\Authorization\GoogleAttemptStore;
 use SymSvel\Module\GoogleLogin\Identity\GoogleIdentityStore;
+use SymSvel\Module\GoogleLogin\Identity\GoogleExternalProvider;
+use SymSvel\Module\GoogleLogin\Controller\GoogleLoginController;
 use SymSvel\Module\GoogleLogin\Identity\GoogleAccountResolver;
 use SymSvel\Module\GoogleLogin\Identity\GoogleSecurityContributor;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleOidcClient;
@@ -35,7 +37,8 @@ final class GoogleLoginBundle extends AbstractBundle
                 ->setArgument('$db', new Reference('doctrine.dbal.default_connection'));
         }
         $builder->getDefinition(GoogleSecurityContributor::class)->addTag('symsvel.auth.app_principal_security_contributor');
-        // Routes and the Auth provider are deliberately not registered until
-        // the Users association and full browser lifecycle have been tested.
+        $builder->register(GoogleExternalProvider::class)->setAutowired(true)
+            ->addTag('symsvel.auth.external_app_identity_provider');
+        $builder->register(GoogleLoginController::class)->setAutowired(true)->addTag('controller.service_arguments');
     }
 }

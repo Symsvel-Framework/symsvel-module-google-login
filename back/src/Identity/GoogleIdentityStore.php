@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\GoogleLogin\Identity;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleIdentity;
 
 /** The module stores only a deterministic digest of the verified Google sub, never email or tokens. */
@@ -14,15 +15,23 @@ final readonly class GoogleIdentityStore
 
     public function __construct(private Connection $db) {}
 
-    private static function key(GoogleIdentity $identity): string
+    public static function key(GoogleIdentity $identity): string
     {
         // Google sub is case-sensitive, independent of database collation.
         return hash('sha256', "google\0".$identity->subject);
     }
 
-    public function owner(GoogleIdentity $identity): ?int
+    public function owner(GoogleIdentity $identity, bool $lock = false): ?int
     {
-        $id = $this->db->fetchOne('SELECT user_id FROM '.self::TABLE.' WHERE subject_hash = ?', [self::key($identity)]);
+        return $this->ownerByHash(self::key($identity), $lock);
+    }
+
+    public function ownerByHash(string $hash, bool $lock = false): ?int
+    {
+        if ($lock && !$this->db->isTransactionActive()) throw new \LogicException('Identity lock requires a transaction.');
+        $sql = 'SELECT user_id FROM '.self::TABLE.' WHERE subject_hash = ?';
+        if ($lock && !$this->db->getDatabasePlatform() instanceof SQLitePlatform) $sql .= ' FOR UPDATE';
+        $id = $this->db->fetchOne($sql, [$hash]);
         return $id === false ? null : (int) $id;
     }
 

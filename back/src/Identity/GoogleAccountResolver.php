@@ -32,18 +32,20 @@ final readonly class GoogleAccountResolver
      *
      * @param callable(): bool $configurationStillValid
      */
-    public function resolve(GoogleIdentity $identity, bool $allowRegistration, \DateTimeImmutable $now, callable $configurationStillValid): ?TokenSubject
+    public function resolve(GoogleIdentity $identity, bool $allowRegistration, \DateTimeImmutable $now, callable $configurationStillValid, ?callable $onResolved = null): ?TokenSubject
     {
         if ($this->db->isTransactionActive()) throw new \LogicException('Account resolver owns its transaction.');
         try {
-            return $this->db->transactional(function () use ($identity, $allowRegistration, $now, $configurationStillValid): ?TokenSubject {
-                if ($configurationStillValid() !== true) return null;
+            return $this->db->transactional(function () use ($identity, $allowRegistration, $now, $configurationStillValid, $onResolved): ?TokenSubject {
                 $owner = $this->identities->owner($identity);
                 if ($owner !== null) {
                     $subject = new TokenSubject('app', $owner);
                     // Re-read association after locking the owner: purge/unlink may
                     // have removed it between the initial read and row lock.
-                    return $this->status->lockActive($subject) && $this->identities->owner($identity) === $owner ? $subject : null;
+                    if (!$this->status->lockActive($subject) || $configurationStillValid() !== true
+                        || $this->identities->owner($identity, true) !== $owner) return null;
+                    if ($onResolved !== null && $onResolved($subject) !== true) throw new \DomainException('External grant unavailable.');
+                    return $subject;
                 }
                 if (!$allowRegistration || !$identity->authoritativeEmail || $identity->email === null) return null;
                 // invite() creates the account with an unknown random credential.
@@ -51,10 +53,11 @@ final readonly class GoogleAccountResolver
                 $id = $this->users->invite($identity->email, $now);
                 $subject = new TokenSubject('app', $id);
                 if (!$this->mailboxes->confirmEmail($subject, hash('sha256', $identity->email), $now)
-                    || !$this->status->lockActive($subject)) {
+                    || !$this->status->lockActive($subject) || $configurationStillValid() !== true) {
                     throw new \DomainException('Unable to confirm new account.');
                 }
                 $this->identities->attach($identity, $id, $now);
+                if ($onResolved !== null && $onResolved($subject) !== true) throw new \DomainException('External grant unavailable.');
                 return $subject;
             });
         } catch (UniqueConstraintViolationException|\DomainException) {
@@ -76,7 +79,7 @@ final readonly class GoogleAccountResolver
         if ($this->db->isTransactionActive()) throw new \LogicException('Account resolver owns its transaction.');
         try {
             return $this->db->transactional(function () use ($identity, $subject, $now, $authorizationStillValid): bool {
-                if ($authorizationStillValid() !== true || !$this->status->lockActive($subject)) return false;
+                if (!$this->status->lockActive($subject) || $authorizationStillValid() !== true) return false;
                 if ($this->identities->owner($identity) !== null || $this->identities->hasIdentity($subject->id)) return false;
                 $this->identities->attach($identity, $subject->id, $now);
                 return true;

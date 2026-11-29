@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\GoogleLogin\Authorization;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleAuthorization;
@@ -75,6 +76,35 @@ final readonly class GoogleAttemptStore
             );
             return $changed === 1 ? $attempt : null;
         });
+    }
+
+    /**
+     * Bind a successfully consumed login attempt to a verified local identity.
+     * Called inside the Users transaction, after the owner and Settings locks.
+     * A reference is internal only; the original state remains spent.
+     */
+    public function bindGrant(string $state, string $configuration, int $userId, string $identityHash, \DateTimeImmutable $now): ?string
+    {
+        if (!$this->db->isTransactionActive()) throw new \LogicException('Grant binding requires the owner transaction.');
+        if (!self::valid($state) || $userId < 1 || !preg_match('/^[a-f0-9]{64}$/D', $identityHash)) return null;
+        $key = $this->hash('state', $state);
+        $stamp = $now->getTimestamp();
+        $changed = $this->db->executeStatement(
+            'UPDATE '.self::TABLE.' SET user_id = ?, grant_subject_hash = ?, expires_at = ? WHERE state_hash = ? AND mode = ? AND user_id IS NULL AND grant_subject_hash IS NULL AND consumed_at IS NOT NULL AND expires_at > ? AND configuration_hash = ?',
+            [$userId, $identityHash, $stamp + self::TTL, $key, 'login', $stamp, $configuration],
+        );
+        return $changed === 1 ? $key : null;
+    }
+
+    /** Caller holds the active account and Settings locks. */
+    public function grantIdentity(string $reference, int $userId, string $configuration, \DateTimeImmutable $now): ?string
+    {
+        if (!$this->db->isTransactionActive()) throw new \LogicException('Grant verification requires the owner transaction.');
+        if ($userId < 1 || !preg_match('/^[a-f0-9]{64}$/D', $reference)) return null;
+        $sql = 'SELECT grant_subject_hash FROM '.self::TABLE.' WHERE state_hash = ? AND user_id = ? AND mode = ? AND consumed_at IS NOT NULL AND expires_at > ? AND configuration_hash = ?';
+        if (!$this->db->getDatabasePlatform() instanceof SQLitePlatform) $sql .= ' FOR UPDATE';
+        $value = $this->db->fetchOne($sql, [$reference, $userId, 'login', $now->getTimestamp(), $configuration]);
+        return is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value) ? $value : null;
     }
 
     /** Opportunistic bounded cleanup; no scheduled task or unbounded DELETE. */

@@ -45,7 +45,7 @@ final class GoogleAccountResolverTest extends TestCase
         $table->addColumn('created_at', 'string');
         $table->setPrimaryKey(['id']);
         $table->addUniqueIndex(['email']);
-        foreach (['20261129103901', '20261129104001'] as $version) {
+        foreach (['20261129103901', '20261129104001', '20261129112001'] as $version) {
             require_once dirname(__DIR__, 3).'/Migration/Version'.$version.'.php';
             $class = 'DoctrineMigrations\\Version'.$version;
             (new $class($this->db, new \Psr\Log\NullLogger()))->up($schema);
@@ -144,4 +144,39 @@ final class GoogleAccountResolverTest extends TestCase
         $this->expectException(\LogicException::class);
         $contributor->eraseAppPrincipal($subject->id);
     }
+
+    public function testGrantBindingSharesAccountTransactionAndExpires(): void
+    {
+        $attempts = new GoogleAttemptStore($this->db, str_repeat('s', 32));
+        $proof = str_repeat('p', 43);
+        $config = str_repeat('c', 64);
+        $attempt = $attempts->start($proof, $config, '127.0.0.1', $this->now);
+        self::assertNotNull($attempt);
+        $state = $attempt->authorization->state;
+        self::assertNotNull($attempts->consume($state, $proof, $config, $this->now));
+        $identity = $this->identity('A', 'new@gmail.com');
+        $hash = GoogleIdentityStore::key($identity);
+        self::assertNull($this->resolver->resolve($identity, true, $this->now, static fn () => true, static fn () => false));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
+        $reference = null;
+        $subject = $this->resolver->resolve($identity, true, $this->now, static fn () => true,
+            function (TokenSubject $subject) use ($attempts, $state, $config, $hash, &$reference): bool {
+                $reference = $attempts->bindGrant($state, $config, $subject->id, $hash, $this->now);
+                return $reference !== null;
+            });
+        self::assertNotNull($subject);
+        self::assertNotNull($reference);
+        self::assertNotSame($state, $reference);
+        self::assertNull($attempts->consume($state, $proof, $config, $this->now));
+        $this->db->transactional(function () use ($attempts, $subject, $reference, $config, $hash, $state): void {
+            self::assertSame($hash, $attempts->grantIdentity($reference, $subject->id, $config, $this->now));
+            self::assertNull($attempts->grantIdentity($reference, $subject->id + 1, $config, $this->now));
+            self::assertNull($attempts->grantIdentity($reference, $subject->id, str_repeat('d', 64), $this->now));
+            self::assertNull($attempts->grantIdentity($reference, $subject->id, $config, $this->now->modify('+300 seconds')));
+            self::assertNull($attempts->bindGrant($state, $config, $subject->id, $hash, $this->now));
+            (new GoogleSecurityContributor($this->db))->eraseAppPrincipal($subject->id);
+            self::assertNull($attempts->grantIdentity($reference, $subject->id, $config, $this->now));
+        });
+    }
 }
+
