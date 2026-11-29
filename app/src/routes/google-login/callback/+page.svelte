@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import { goto, replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { currentApp, loginExternalApp, SecondFactorRequired, appApi } from '#lib/api/session';
-  import { uiLanguage } from '#lib/api/locales';
-  import { getProjectBrand } from '#lib/branding';
-  import { readCallback, type Callback } from '#lib/modules/google-login/flow';
-  import { googleLabels } from '#lib/modules/google-login/labels';
+  import { currentApp, loginExternalApp, SecondFactorRequired, appApi } from '#lib/api/session.js';
+  import { uiLanguage } from '#lib/api/locales.js';
+  import { getProjectBrand } from '#lib/branding.js';
+  import { readCallback, type Callback } from '#lib/modules/google-login/flow.js';
+  import { googleLabels } from '#lib/modules/google-login/labels.js';
 
   const brand = getProjectBrand();
   const t = $derived(googleLabels($uiLanguage ?? (typeof navigator === 'undefined' ? 'en' : navigator.language)));

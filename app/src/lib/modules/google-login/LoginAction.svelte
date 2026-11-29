@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '#lib/api/client';
-  import { uiLanguage } from '#lib/api/locales';
+  import { api } from '#lib/api/client.js';
+  import { uiLanguage } from '#lib/api/locales.js';
   import { browserProof, prepareRedirect } from './flow';
   import { googleLabels } from './labels';
 

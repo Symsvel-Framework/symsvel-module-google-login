@@ -37,7 +37,7 @@ jobs:
           path: assembled-app
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
           cache: npm
           cache-dependency-path: assembled-app/package-lock.json
       - name: Assemble Google Login module
