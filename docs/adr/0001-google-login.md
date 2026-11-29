@@ -18,3 +18,5 @@ Sources techniques : https://developers.google.com/identity/openid-connect/openi
 
 ## Lots
 1. Contrat Auth et noyau protocole (ce lot). 2. Persistance état, Settings, services Users et association/effacement, intégration Auth. 3. UI App, callback et profil, translations, QA assemblée, recette Flex et Satis. 4. CT réel et release. Ne pas publier le squelette ni le lot 1 comme module opérationnel.
+
+Lot 2a : le stockage DBAL temporaire utilise des expirations en secondes Unix, HMAC state/preuve et quota, CAS de consommation, effacement nonce/PKCE et conservation du marqueur de quota jusqu'à expiration. Pas de transaction maintenue pendant l'échange Google. Aucun accès public avant la liaison Users et le contrôle d'origine. La configuration interdit HTTP hors loopback en dev. Le contrôle du compte et la désinstallation sont encore des prérequis, pas des garanties déjà disponibles.

@@ -4,8 +4,30 @@ declare(strict_types=1);
 
 namespace SymSvel\Module\GoogleLogin;
 
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
+use SymSvel\Module\GoogleLogin\Authorization\GoogleAttemptStore;
+use SymSvel\Module\GoogleLogin\Oidc\GoogleOidcClient;
+use SymSvel\Module\GoogleLogin\Oidc\GoogleSignatureVerifier;
+use SymSvel\Module\GoogleLogin\Oidc\LibraryGoogleSignatureVerifier;
+use SymSvel\Module\GoogleLogin\Settings\GoogleLoginSettingProvider;
+use SymSvel\Module\GoogleLogin\Settings\GoogleLoginSettings;
 
 final class GoogleLoginBundle extends AbstractBundle
 {
+    public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
+    {
+        $builder->register(GoogleLoginSettingProvider::class)->addTag('symsvel.settings.definition_provider');
+        $builder->register(GoogleLoginSettings::class)->setAutowired(true);
+        $builder->register(GoogleAttemptStore::class)->setAutowired(true)
+            ->setArgument('$db', new Reference('doctrine.dbal.default_connection'));
+        $builder->register(LibraryGoogleSignatureVerifier::class)
+            ->setArgument('$cache', new Reference('cache.app'));
+        $builder->setAlias(GoogleSignatureVerifier::class, LibraryGoogleSignatureVerifier::class);
+        $builder->register(GoogleOidcClient::class)->setAutowired(true);
+        // Routes and the Auth provider are deliberately not registered until
+        // the Users association and full browser lifecycle have been tested.
+    }
 }
