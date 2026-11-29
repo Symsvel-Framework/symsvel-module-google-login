@@ -21,6 +21,8 @@
     const url = new URL(location.href);
     try {
       // Clear every query parameter and fragment before any provider/module request.
+      // Preserve the actual deployment path; only remove query and fragment.
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
       replaceState(url.pathname, {});
       pending = readCallback(url, sessionStorage);
     } catch { stage = 'error'; return; }
