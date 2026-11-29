@@ -12,6 +12,8 @@ use SymSvel\Module\GoogleLogin\Authorization\GoogleAttemptStore;
 use SymSvel\Module\GoogleLogin\Identity\GoogleIdentityStore;
 use SymSvel\Module\GoogleLogin\Identity\GoogleExternalProvider;
 use SymSvel\Module\GoogleLogin\Controller\GoogleLoginController;
+use SymSvel\Module\GoogleLogin\Controller\GoogleProfileController;
+use SymSvel\Module\GoogleLogin\Identity\GoogleProfile;
 use SymSvel\Module\GoogleLogin\Identity\GoogleAccountResolver;
 use SymSvel\Module\GoogleLogin\Identity\GoogleSecurityContributor;
 use SymSvel\Module\GoogleLogin\Oidc\GoogleOidcClient;
@@ -39,6 +41,8 @@ final class GoogleLoginBundle extends AbstractBundle
         $builder->getDefinition(GoogleSecurityContributor::class)->addTag('symsvel.auth.app_principal_security_contributor');
         $builder->register(GoogleExternalProvider::class)->setAutowired(true)
             ->addTag('symsvel.auth.external_app_identity_provider');
+        $builder->register(GoogleProfile::class)->setAutowired(true);
+        $builder->register(GoogleProfileController::class)->setAutowired(true)->addTag('controller.service_arguments');
         $builder->register(GoogleLoginController::class)->setAutowired(true)->addTag('controller.service_arguments');
     }
 }

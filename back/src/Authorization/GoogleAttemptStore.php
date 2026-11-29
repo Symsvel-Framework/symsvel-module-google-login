@@ -107,6 +107,17 @@ final readonly class GoogleAttemptStore
         return is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value) ? $value : null;
     }
 
+    /** Complete a spent link exactly once, under the verified local account lock. */
+    public function finishLink(string $state, string $proof, string $configuration, int $userId, string $identityHash, \DateTimeImmutable $now): bool
+    {
+        if (!$this->db->isTransactionActive()) throw new \LogicException('Link completion requires the owner transaction.');
+        if (!self::valid($state) || !self::valid($proof) || $userId < 1 || !preg_match('/^[a-f0-9]{64}$/D', $identityHash)) return false;
+        return $this->db->executeStatement(
+            'UPDATE '.self::TABLE.' SET grant_subject_hash = ? WHERE state_hash = ? AND proof_hash = ? AND configuration_hash = ? AND user_id = ? AND mode = ? AND consumed_at IS NOT NULL AND grant_subject_hash IS NULL AND expires_at > ?',
+            [$identityHash, $this->hash('state', $state), $this->hash('proof', $proof), $configuration, $userId, 'link', $now->getTimestamp()],
+        ) === 1;
+    }
+
     /** Opportunistic bounded cleanup; no scheduled task or unbounded DELETE. */
     public function cleanup(\DateTimeImmutable $now, int $limit = 100): int
     {

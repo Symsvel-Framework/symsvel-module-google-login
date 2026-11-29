@@ -80,12 +80,19 @@ final readonly class GoogleAccountResolver
         try {
             return $this->db->transactional(function () use ($identity, $subject, $now, $authorizationStillValid): bool {
                 if (!$this->status->lockActive($subject) || $authorizationStillValid() !== true) return false;
-                if ($this->identities->owner($identity) !== null || $this->identities->hasIdentity($subject->id)) return false;
-                $this->identities->attach($identity, $subject->id, $now);
-                return true;
+                return $this->associateConfirmed($identity, $subject, $now);
             });
         } catch (UniqueConstraintViolationException|\DomainException) {
             return false;
         }
+    }
+
+    /** Only called within a locally confirmed App mutation transaction. */
+    public function associateConfirmed(GoogleIdentity $identity, TokenSubject $subject, \DateTimeImmutable $now): bool
+    {
+        if (!$this->db->isTransactionActive() || $subject->context !== 'app') return false;
+        if ($this->identities->owner($identity, true) !== null || $this->identities->hasIdentity($subject->id, true)) return false;
+        $this->identities->attach($identity, $subject->id, $now);
+        return true;
     }
 }

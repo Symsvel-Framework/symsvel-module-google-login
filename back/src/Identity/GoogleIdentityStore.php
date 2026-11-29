@@ -35,9 +35,12 @@ final readonly class GoogleIdentityStore
         return $id === false ? null : (int) $id;
     }
 
-    public function hasIdentity(int $userId): bool
+    public function hasIdentity(int $userId, bool $lock = false): bool
     {
-        return $this->db->fetchOne('SELECT user_id FROM '.self::TABLE.' WHERE user_id = ?', [$userId]) !== false;
+        if ($lock && !$this->db->isTransactionActive()) throw new \LogicException('Identity lock requires a transaction.');
+        $sql = 'SELECT user_id FROM '.self::TABLE.' WHERE user_id = ?';
+        if ($lock && !$this->db->getDatabasePlatform() instanceof SQLitePlatform) $sql .= ' FOR UPDATE';
+        return $this->db->fetchOne($sql, [$userId]) !== false;
     }
 
     /** Caller owns the active Users row lock and transaction. Uniqueness errors must roll back. */

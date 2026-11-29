@@ -15,6 +15,20 @@ use DoctrineMigrations\Version20261129103901;
 use DoctrineMigrations\Version20261129104001;
 use PHPUnit\Framework\TestCase;
 use SymSvel\Module\Auth\Identity\TransactionalPrincipalStatus;
+use SymSvel\Module\Auth\Identity\AppCredentialConfirmation;
+use SymSvel\Module\Auth\Identity\AuthenticatedTokenResolver;
+use SymSvel\Module\Auth\Identity\ContextIdentityProvider;
+use SymSvel\Module\Auth\Identity\PasswordResetLimiter;
+use SymSvel\Module\Auth\Identity\AppFactorConfirmation;
+use SymSvel\Module\Auth\Identity\SecondFactorChallenge;
+use SymSvel\Module\Auth\Identity\SecondFactorVerified;
+use SymSvel\Module\Auth\Schema\AuthTokenSchema;
+use SymSvel\Module\Auth\Schema\PasswordResetLimitSchema;
+use SymSvel\Module\Auth\Token\TokenIssuer;
+use SymSvel\Module\Auth\Token\TokenFactory;
+use SymSvel\Module\Auth\Token\AccessTokenVerifier;
+use SymSvel\Module\Users\Auth\UserIdentityProvider;
+use SymSvel\Module\GoogleLogin\Identity\GoogleProfile;
 use SymSvel\Module\Auth\Token\DbalTokenStore;
 use SymSvel\Module\Auth\Token\TokenSessionRevoker;
 use SymSvel\Module\Auth\Token\TokenSubject;
@@ -53,6 +67,8 @@ final class GoogleAccountResolverTest extends TestCase
         $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $this->db->executeStatement('PRAGMA foreign_keys = ON');
         $schema = new Schema();
+        AuthTokenSchema::apply($schema);
+        PasswordResetLimitSchema::apply($schema);
         $table = $schema->createTable('symsvel_users');
         $table->addColumn('id', 'integer', ['autoincrement' => true]);
         $table->addColumn('email', 'string', ['length' => 254]);
@@ -253,5 +269,102 @@ final class GoogleAccountResolverTest extends TestCase
         $manager->set('google-login.enabled', '1');
         $manager->flush();
         self::assertSame($restored->fingerprint(), $settings->current()?->fingerprint());
+    }
+
+    public function testProfileLinkAndUnlinkRequireLocalCredentialsAndNeverIssueSession(): void
+    {
+        $configuration = ORMSetup::createAttributeMetadataConfiguration(
+            paths: [dirname((new \ReflectionClass(Setting::class))->getFileName())], isDevMode: true,
+        );
+        $configuration->enableNativeLazyObjects(true);
+        $em = new EntityManager($this->db, $configuration);
+        (new SchemaTool($em))->createSchema([$em->getClassMetadata(Setting::class)]);
+        $doctrine = $this->createMock(ManagerRegistry::class);
+        $doctrine->method('getManagerForClass')->willReturn($em);
+        $registry = new SettingRegistry([]);
+        $registry->registerOwned(new GoogleLoginSettingProvider(), 'google-login', new SettingKeyQualifier());
+        $manager = new SettingManager($registry, new SettingRepository($doctrine), $em, new SettingSecretCipher('settings-fixture-secret'));
+        foreach (['enabled' => '1', 'client_id' => '123-abc.apps.googleusercontent.com', 'client_secret' => 'test-secret', 'registration_enabled' => '1'] as $key => $value) {
+            $manager->set('google-login.'.$key, $value);
+        }
+        $manager->flush();
+        $settings = new GoogleLoginSettings($manager, 'prod', 'https://app.example.test');
+        $config = $settings->current();
+        $id = $this->users->invite('local@gmail.com', $this->now);
+        $subject = new TokenSubject('app', $id);
+        self::assertTrue($this->mailboxes->confirmEmail($subject, hash('sha256', 'local@gmail.com'), $this->now));
+        $this->db->update('symsvel_users', ['password_hash' => password_hash('local-password', PASSWORD_ARGON2ID)], ['id' => $id]);
+        $other = $this->login($this->identity('other', 'other@gmail.com'));
+        self::assertNotNull($other);
+        // Actual Users password adapter, without its ORM identity map.
+        $owner = new UserIdentityProvider($em);
+        $owners = new ContextIdentityProvider([$owner]);
+        $tokens = new DbalTokenStore($this->db);
+        $access = new AccessTokenVerifier($tokens);
+        $factor = new class implements AppFactorConfirmation {
+            public function begin(TokenSubject $subject, \DateTimeImmutable $now): ?SecondFactorChallenge { throw new \LogicException('No login.'); }
+            public function complete(string $context, string $challenge, string $code, \DateTimeImmutable $now): ?SecondFactorVerified { throw new \LogicException('No login.'); }
+            public function confirmAppFactor(TokenSubject $subject, ?string $code, \DateTimeImmutable $now): bool { return $code === '123456'; }
+        };
+        $confirmation = new AppCredentialConfirmation($access, $tokens, $owners,
+            new PasswordResetLimiter($this->db, str_repeat('k', 32)), [$factor]);
+        // Use the existing active-owner fixture for preflight; real Users is used under the mutation lock.
+        $status = new class($this->db) implements \SymSvel\Module\Auth\Identity\PrincipalStatus {
+            public function __construct(private Connection $db) {}
+            public function isActive(TokenSubject $subject): bool {
+                return $subject->context === 'app' && $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = 1 AND email_verified_at IS NOT NULL AND anonymized_at IS NULL', [$subject->id]) !== false;
+            }
+        };
+        $attempts = new GoogleAttemptStore($this->db, str_repeat('s', 32));
+        $verifier = new class implements GoogleSignatureVerifier {
+            public array $claims = [];
+            public function verify(string $jwt, string $clientId): ?array { return $this->claims; }
+        };
+        $http = new MockHttpClient(static fn () => new MockResponse('{"id_token":"fixture"}'));
+        $profile = new GoogleProfile(new AuthenticatedTokenResolver($access, $status), $confirmation, $tokens, $settings,
+            $attempts, new GoogleOidcClient($http, $verifier), $this->resolver, $this->identities, new GoogleSecurityContributor($this->db));
+        $issuer = new TokenIssuer($tokens, new TokenFactory());
+        $session = $issuer->issue($subject, $this->now)->access->raw;
+        $otherSession = $issuer->issue($other, $this->now)->access->raw;
+        $proof = str_repeat('p', 43);
+        $ip = '127.0.0.1';
+        $start = function (\DateTimeImmutable $at) use ($profile, $session, $proof, $ip, $verifier, $config): string {
+            $url = $profile->start($session, $proof, $ip, $at);
+            self::assertNotNull($url);
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $verifier->claims = ['iss' => 'https://accounts.google.com', 'aud' => $config->clientId, 'nonce' => $query['nonce'],
+                'sub' => 'linked-google', 'iat' => $at->getTimestamp(), 'exp' => $at->getTimestamp() + 3600,
+                'email' => 'unrelated@example.test', 'email_verified' => true];
+            return $query['state'];
+        };
+        self::assertSame(['enabled' => true, 'linked' => false], $profile->status($session, $this->now));
+        $state = $start($this->now);
+        self::assertFalse($profile->complete($otherSession, 'code', $state, $proof, 'local-password', '123456', $ip, $this->now));
+        self::assertSame(0, $http->getRequestsCount());
+        self::assertFalse($profile->complete($session, 'code', $state, $proof, 'wrong', '123456', $ip, $this->now));
+        self::assertFalse($this->identities->hasIdentity($id));
+        $later = $this->now->modify('+30 seconds');
+        self::assertFalse($profile->complete($session, 'code', $state, $proof, 'local-password', '123456', $ip, $later));
+        $state = $start($later);
+        self::assertFalse($profile->complete($session, 'code', $state, $proof, 'local-password', null, $ip, $later));
+        $later = $later->modify('+30 seconds');
+        $state = $start($later);
+        self::assertTrue($profile->complete($session, 'code', $state, $proof, 'local-password', '123456', $ip, $later));
+        self::assertTrue($this->identities->hasIdentity($id));
+        self::assertSame(['enabled' => true, 'linked' => true], $profile->status($session, $later));
+        self::assertSame('local@gmail.com', $this->db->fetchOne('SELECT email FROM symsvel_users WHERE id = ?', [$id]));
+        self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_access_tokens'));
+        $manager->set('google-login.enabled', '0');
+        $manager->flush();
+        $later = $later->modify('+30 seconds');
+        self::assertFalse($profile->unlink($session, 'wrong', '123456', $ip, $later));
+        self::assertTrue($this->identities->hasIdentity($id));
+        $later = $later->modify('+30 seconds');
+        self::assertTrue($profile->unlink($session, 'local-password', '123456', $ip, $later));
+        self::assertFalse($this->identities->hasIdentity($id));
+        self::assertTrue($this->identities->hasIdentity($other->id));
+        self::assertNull($access->verify($session, 'app', $later));
+        self::assertNotNull($access->verify($otherSession, 'app', $later));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$id]));
     }
 }

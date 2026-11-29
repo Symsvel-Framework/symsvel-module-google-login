@@ -1,3 +1,5 @@
 # Connexion Google
 
 Module facultatif App en cours de développement. Il permettra de se connecter avec Google, sans fournir l'accès à Gmail, Drive ou d'autres services Google. Les sessions et l'authentification à deux facteurs restent celles de SymSvel. L'association d'un compte existant nécessitera une preuve de contrôle de ce compte. Fonctionnalité non disponible à ce stade.
+
+Lors de l'association, vous devrez revenir de Google puis confirmer votre mot de passe SymSvel et, si nécessaire, votre second facteur. Pour dissocier, un mot de passe local utilisable est obligatoire ; si votre compte a été créé via Google, définissez-en un via Mot de passe oublié avant de dissocier. La dissociation ferme vos sessions SymSvel et vous devrez vous reconnecter. Ces parcours restent en cours d'intégration, sans interface disponible à ce stade.
