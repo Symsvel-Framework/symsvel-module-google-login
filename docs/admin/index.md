@@ -21,3 +21,9 @@ Le bouton utilise un logo Google issu des ressources officielles embarquées dan
 L'accordéon Google et ses quatre paramètres utilisent le dictionnaire natif BO FR/EN, avec repli anglais. Aucun écran de connexion Google n'est installé dans le BO. Les valeurs et secrets restent gérés par Settings.
 
 The Google accordion and all four setting labels use native FR/EN BO dictionaries with English fallback. No Google login screen or runtime is installed in BO. Settings still owns values and secrets.
+
+### Diagnostics de retrait / Removal diagnostics
+
+Les diagnostics techniques CLI/Doctrine sont en anglais (ADR 0012 du socle). `unlink all Google accounts` signifie que des comptes restent associés : les dissocier par le profil natif. `disable Google Login` signifie que le fournisseur est encore actif : le désactiver dans Paramètres. Ne jamais contourner un refus ; vérifier la restauration avant toute nouvelle tentative.
+
+Technical CLI/Doctrine diagnostics are English under foundation ADR 0012. `unlink all Google accounts` means associations remain and must be removed through the native profile. `disable Google Login` means the provider is still enabled and must be disabled in Settings. Never bypass a refusal; verify restoration before retrying.

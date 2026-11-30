@@ -83,4 +83,6 @@ Correctif 6D.3 / Repository priority: le dépôt VCS officiel nommé est précon
 
 Les références historiques ci-dessus sont conservées comme historique de qualification, non comme instructions d'installation. Le nouveau job résout les dépendances intégrées `dev-dev`, vérifie les SHA dans le lock, et assemble Back/App/BO aux révisions intégrées. Les dictionnaires BO (cinq clés FR/EN) sont vérifiés en plus des 21 clés App ; le retrait et la réinstallation couvrent leurs fichiers et leur catalogue. Aucun CT réel ni publication n'est acquis par ce changement.
 
-Historical feature references above are evidence only. The new job resolves integrated dev dependencies, checks lock revisions and qualifies App and BO dictionary lifecycle. Real CT, diagnostics and catalog publication remain open.
+Historical feature references above are evidence only. The new job resolves integrated dev dependencies, checks lock revisions and qualifies App and BO dictionary lifecycle. Real CT and catalog publication remain open. Technical migration diagnostics are English under accepted Back ADR 0012; interface text remains FR/EN.
+
+FR/EN : la QA intégrée 46470155931 est verte (6/6) au commit `107896fad7cf9b6ca44733cb6282d6a4240d4627`. Les diagnostics anglais de retrait sont contrôlés, conformément à l'ADR 0012 ; vérifier leur restitution et le rollback dans le CT CLI. / Integrated QA passed at the recorded commit. Verify the English technical refusal diagnostics and rollback during the CLI CT.
