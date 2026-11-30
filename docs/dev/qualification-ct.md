@@ -6,7 +6,7 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 
 | Dépôt | Commit qualifié | QA |
 |---|---|---|
-| Google Login | 2ea96c39b88cfd4929548858508e1abb61c082d1 | 46394142803 (5/5) |
+| Google Login | ad3b0ee79ccf242fdc800a5caf34f15401f586bc | 46397606192 (6/6) |
 | Auth | 4470541a092508162e12ee525d4226599306525e | 46395747581 |
 | Settings | dae55b15855fd8cc63b802d58348eb0f3ef9cb8a | 46255400781 |
 | TwoFactor | 21a53b0fbf192651b8d3ba22b5439861626ef998 | 46257625012 |
@@ -23,7 +23,7 @@ Ces SHA décrivent le socle de qualification et non un assemblage publié. Recon
 
 - Bouton Google : utiliser la version actuelle de l'asset officiel, localement, sans SDK ni requête distante au rendu. Vérifier la conformité à [Google Identity Branding Guidelines](https://developers.google.com/identity/branding-guidelines), y compris texte localisé, logo et contraste ; comparer en thèmes et tailles d'écran réellement utilisés. Le logo et Google Sans Medium sont embarqués localement aux lots 5B.1/5B.2 ; la vérification visuelle réelle reste à faire. Vérifier également que la licence OFL est accessible dans le build.
 - Préparer un assemblage de qualification isolé des références ci-dessus. Ne pas supposer que `symsvel require` peut déjà résoudre Google Login : recettes et Satis ne sont pas publiés. Le modèle Flex du module est corrigé mais garde son marqueur de ref.
-- Actualiser le registre global des versions de migrations dans Tooling avant intégration : vérifier les versions 20261129103901, 20261129104001, 20261129112001, 20261130100001 et celles des autres modules en cours.
+- Registre global : les 45 versions vérifiées (dont les quatre Google et les quatre Facebook) sont réservées sur la PR draft Tooling #86, commit e789c1c, QA verte. Son intégration et une nouvelle vérification de collision restent nécessaires avant publication.
 - Configurer un client OAuth Web de test dans Google Cloud, avec l'URI de retour exacte de l'App. Utiliser HTTPS sur un domaine admissible ou une origine loopback HTTP autorisée ; ne pas supposer qu'un domaine .local est accepté par Google.
 - Vérifier que le serveur statique répond avec Referrer-Policy: no-referrer dès le premier chargement du callback. Ne pas journaliser les paramètres OAuth, les corps sensibles ni les secrets.
 
@@ -56,3 +56,5 @@ La matrice CI a déjà exécuté les scénarios de services sur SQLite, PostgreS
 Les résultats restent à renseigner. Ne déclarer le module prêt à publier qu'après correction de tout défaut, documentation finale, CI verte sur les références intégrées, CT mainteneur validés, suppression des alias et références temporaires et autorisation explicite de publication. Les catalogues Recipes/Satis sont sur main et n'ont pas été modifiés pendant ce chantier.
 
 Lot 6A.1 / Native project resolution: le job `native-project-resolution` vérifie le graphe Composer natif et les références résolues sans installation. The solver job does not qualify an installed project or authorize publishing.
+
+Lot 6B.1 / Native removal: la QA vérifie les sorties Doctrine et la récupération SQL avec le vrai exécuteur de retrait des migrations sur SQLite. Full Composer removal and installed-project CT remain mandatory.

@@ -24,6 +24,8 @@ jobs:
       - run: composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev' 'symsvel-framework/module-settings:dev-feat/persisted-setting-revisions as dev-dev' 'symsvel-framework/module-users:dev-feat/app-credential-confirmation as dev-dev'
       - run: composer install --no-interaction --prefer-dist
       - run: find back/src back/tests Migration -name '*.php' -print0 | xargs -0 -r -n 1 php -l
+      - name: Ensure native SQLite backup client
+        run: command -v sqlite3 || (sudo apt-get update -qq && sudo apt-get install -y sqlite3)
       - run: composer qa
 
 
