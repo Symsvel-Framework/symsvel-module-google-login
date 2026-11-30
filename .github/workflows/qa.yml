@@ -33,13 +33,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-app
-          ref: feat/external-app-login
+          ref: d7969ca135a8252a3a7ae68cabb311a2801db539
           path: assembled-app
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-users
           ref: 1e680f63152db63ebe29b1de01b76b4f2eeb9e45
           path: qualification-users
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-gdpr
+          ref: da9cc767011b2957dd735c21560b46daa04074ea
+          path: qualification-gdpr
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-tracking
+          ref: 341ab184562177697205f68d00f1cefeca92113a
+          path: qualification-tracking
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -76,3 +86,33 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test e2e/google-login.e2e.ts --workers=1
+
+      - name: Assemble optional GDPR and Tracking for callback isolation
+        run: |
+          mkdir -p assembled-app/src/lib/modules/gdpr/routes/privacy assembled-app/src/lib/modules/tracking assembled-app/src/lib/translations/gdpr assembled-app/src/routes/privacy assembled-app/src/routes/tracking-public
+          cp qualification-gdpr/app/src/lib/modules/gdpr/*.ts qualification-gdpr/app/src/lib/modules/gdpr/*.svelte assembled-app/src/lib/modules/gdpr/
+          cp qualification-gdpr/app/src/lib/translations/*.ts assembled-app/src/lib/translations/gdpr/
+          cp qualification-gdpr/app/src/routes/privacy/+page.svelte assembled-app/src/lib/modules/gdpr/routes/privacy/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/gdpr/routes/privacy/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/privacy/+page.svelte
+          cp qualification-tracking/app/src/lib/modules/tracking/*.ts assembled-app/src/lib/modules/tracking/
+          cp app/tests/google-login-tracking.e2e.ts assembled-app/e2e/google-login-tracking.e2e.ts
+          printf '<h1>Public tracking fixture</h1>\n' > assembled-app/src/routes/tracking-public/+page.svelte
+          # Only the synthetic fixture route becomes public, never the production routes.
+          sed -i "s/return \['\/'/return ['\/tracking-public', '\/'/" assembled-app/src/lib/app/public-routes.ts
+          grep -q tracking-public assembled-app/src/lib/app/public-routes.ts
+      - name: Verify callback isolation with optional modules assembled
+        working-directory: assembled-app
+        env:
+          PUBLIC_API_URL: http://localhost:4173
+          PUBLIC_TRACKING_ROUTES: /tracking-public
+        run: |
+          npm run format
+          npm run check
+          npm run lint
+          npx playwright test e2e/google-login-tracking.e2e.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: google-login-browser-failure
+          path: assembled-app/test-results/
+          if-no-files-found: ignore
