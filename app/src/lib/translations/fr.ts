@@ -20,4 +20,4 @@ export default {
   "unlinkFailed": "Impossible de dissocier le compte Google. Vérifiez votre mot de passe et votre second facteur, ou réinitialisez votre mot de passe.",
   "profileFailed": "Impossible de charger les paramètres de connexion Google.",
   "retry": "Réessayer"
-};
+} as const;

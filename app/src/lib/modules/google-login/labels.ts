@@ -1,12 +1,12 @@
 import { generatedTranslation } from '#lib/i18n/generated-translations.js';
+import en from '#lib/translations/google-login/en.js';
+import fr from '#lib/translations/google-login/fr.js';
 
-const fallback = {
-  en: { continue: 'Continue with Google', connecting: 'Connecting…', failed: 'Google sign-in could not be completed. Start again.', back: 'Back to sign in', title: 'Google sign-in', confirm: 'Confirm your account', password: 'Current password', factor: 'Authenticator or recovery code (if enabled)', submit: 'Link Google account', linked: 'Google account linked.', profile: 'Back to profile', cancelled: 'Cancel', loading: "Loading Google sign-in settings…", notLinked: "No Google account linked.", disabled: "Google sign-in is currently disabled.", link: "Link Google account", unlink: "Unlink Google account", unlinkHelp: "A usable local password is required. If you signed up with Google, set one using Forgot password first. Unlinking signs you out of your SymSvel sessions.", unlinkFailed: "Could not unlink the Google account. Check your password and second factor, or reset your password.", profileFailed: "Could not load Google sign-in settings.", retry: "Retry" },
-  fr: { continue: 'Continuer avec Google', connecting: 'Connexion…', failed: 'La connexion Google a échoué. Recommencez.', back: 'Retour à la connexion', title: 'Connexion Google', confirm: 'Confirmez votre compte', password: 'Mot de passe actuel', factor: 'Code authentificateur ou de secours (si activé)', submit: 'Associer le compte Google', linked: 'Compte Google associé.', profile: 'Retour au profil', cancelled: 'Annuler', loading: "Chargement des paramètres de connexion Google…", notLinked: "Aucun compte Google associé.", disabled: "La connexion Google est actuellement désactivée.", link: "Associer un compte Google", unlink: "Dissocier le compte Google", unlinkHelp: "Un mot de passe local utilisable est obligatoire. Si votre compte a été créé via Google, définissez-en un avec Mot de passe oublié. La dissociation ferme vos sessions SymSvel.", unlinkFailed: "Impossible de dissocier le compte Google. Vérifiez votre mot de passe et votre second facteur, ou réinitialisez votre mot de passe.", profileFailed: "Impossible de charger les paramètres de connexion Google.", retry: "Réessayer" }
-};
-type Key = keyof typeof fallback.en;
-export function googleLabels(language: string) {
-  const base = language.toLowerCase().split(/[-_]/)[0] === 'fr' ? fallback.fr : fallback.en;
-  return Object.fromEntries(Object.entries(base).map(([key, value]) => [key,
-    generatedTranslation(language, 'app.google-login.' + key) ?? value])) as Record<Key, string>;
+type Key = keyof typeof en;
+
+export function googleLabels(language: string): Record<Key, string> {
+  const base: Record<Key, string> = language.toLowerCase().split(/[-_]/)[0] === 'fr' ? fr : en;
+  return Object.fromEntries(Object.entries(base).map(([key, value]) => [
+    key, generatedTranslation(language, 'app.google-login.' + key) ?? value
+  ])) as Record<Key, string>;
 }

@@ -102,6 +102,16 @@ jobs:
           repository: Symsvel-Framework/symsvel-back
           ref: 0455b051b3ac836f680b59f189fd8cefefd6f9d7
           path: qualification-back
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-app
+          ref: d7969ca135a8252a3a7ae68cabb311a2801db539
+          path: qualification-app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: qualification-app/package-lock.json
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -114,8 +124,11 @@ jobs:
         run: |
           set -euo pipefail
           export COMPOSER_AUTH="$(php -r 'echo json_encode(["github-oauth" => ["github.com" => getenv("SYMSVEL_READ_TOKEN")]], JSON_THROW_ON_ERROR);')"
-          target="$(mktemp -d)"
-          trap 'rm -rf "$target"' EXIT
+          workspace="$(mktemp -d)"
+          trap 'rm -rf "$workspace"' EXIT
+          target="$workspace/backend"
+          mkdir -p "$target" "$workspace/app"
+          git -C qualification-app archive HEAD | tar -x -C "$workspace/app"
           head="$(git rev-parse HEAD)"
           git -C qualification-back archive HEAD | tar -x -C "$target"
           rm "$target/composer.lock"
@@ -144,6 +157,19 @@ jobs:
             php bin/console symsvel:settings:sync --no-interaction
           )
           php back/tests/Fixtures/Composer/qualify-native-http.php "$target"
+          (cd "$target" && php bin/console symsvel:module:sync --source=composer --no-interaction)
+          php back/tests/Fixtures/Composer/qualify-native-app.php "$target"
+          before="$(sha256sum "$target/.symsvel/svelte-files.json" "$target/.symsvel/translation-sources.json")"
+          (cd "$target" && php bin/console symsvel:module:sync --source=composer --no-interaction)
+          test "$before" = "$(sha256sum "$target/.symsvel/svelte-files.json" "$target/.symsvel/translation-sources.json")"
+          php back/tests/Fixtures/Composer/qualify-native-app.php "$target"
+          (
+            cd "$workspace/app"
+            export PUBLIC_API_URL=http://localhost:4173
+            npm ci --no-audit --no-fund
+            npm run check
+            npm run build
+          )
 
   app-integration:
     runs-on: ubuntu-24.04

@@ -20,4 +20,4 @@ export default {
   "unlinkFailed": "Could not unlink the Google account. Check your password and second factor, or reset your password.",
   "profileFailed": "Could not load Google sign-in settings.",
   "retry": "Retry"
-};
+} as const;
