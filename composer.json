@@ -27,7 +27,7 @@
     },
     "require-dev": {
         "phpunit/phpunit": "^13.4",
-        "symsvel-framework/module-two-factor": "dev-feat/guarded-external-login",
+        "symsvel-framework/module-two-factor": "dev-dev",
         "symsvel-framework/module-gdpr": "dev-dev",
         "symsvel-framework/tooling": "dev-dev"
     },

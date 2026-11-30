@@ -11,9 +11,9 @@ final class GoogleLoginSettingProvider implements SettingDefinitionProviderInter
 {
     public function definitions(): iterable
     {
-        yield new SettingDefinition(key: 'enabled', label: 'Activer la connexion Google', group: 'google-login', type: 'boolean', required: true, defaultValue: '0');
-        yield new SettingDefinition(key: 'client_id', label: 'Identifiant client OAuth Google', group: 'google-login');
-        yield new SettingDefinition(key: 'client_secret', label: 'Secret client OAuth Google', group: 'google-login', secret: true);
-        yield new SettingDefinition(key: 'registration_enabled', label: 'Autoriser les inscriptions Google', group: 'google-login', type: 'boolean', required: true, defaultValue: '1');
+        yield new SettingDefinition(key: 'enabled', label: 'Enable Google sign-in', group: 'google-login', type: 'boolean', required: true, defaultValue: '0');
+        yield new SettingDefinition(key: 'client_id', label: 'Google OAuth client ID', group: 'google-login');
+        yield new SettingDefinition(key: 'client_secret', label: 'Google OAuth client secret', group: 'google-login', secret: true);
+        yield new SettingDefinition(key: 'registration_enabled', label: 'Allow Google registration', group: 'google-login', type: 'boolean', required: true, defaultValue: '1');
     }
 }

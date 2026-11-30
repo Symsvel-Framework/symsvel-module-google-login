@@ -20,8 +20,6 @@ jobs:
         with:
           php-version: '8.4'
           extensions: pdo_sqlite, sodium, intl
-      # CI only: resolve the isolated Auth/Settings drafts under Users' dev-dev constraints.
-      - run: composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev' 'symsvel-framework/module-settings:dev-feat/persisted-setting-revisions as dev-dev' 'symsvel-framework/module-users:dev-feat/app-credential-confirmation as dev-dev'
       - name: Install Composer dependencies with the read-only GitHub token
         env:
           SYMSVEL_READ_TOKEN: ${{ github.token }}
@@ -77,7 +75,6 @@ jobs:
         with:
           php-version: '8.4'
           extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl
-      - run: composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev' 'symsvel-framework/module-settings:dev-feat/persisted-setting-revisions as dev-dev' 'symsvel-framework/module-users:dev-feat/app-credential-confirmation as dev-dev'
       - name: Install Composer dependencies with the read-only GitHub token
         env:
           SYMSVEL_READ_TOKEN: ${{ github.token }}
@@ -92,7 +89,7 @@ jobs:
 
   native-project-resolution:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,13 +97,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-back
-          ref: 185c4373f102fa707443b160aced84d9b2103251
+          ref: 2ab24b475f3570e9db00696cd7b6b6bae85565c5
           path: qualification-back
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-app
-          ref: d7969ca135a8252a3a7ae68cabb311a2801db539
+          ref: 00d75b34e254297b878d7bd31e458ba8d3e3c2cb
           path: qualification-app
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-bo
+          ref: bd45eacd5852d91db55d84ed986230ccee8e59d1
+          path: qualification-bo
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -127,8 +129,9 @@ jobs:
           workspace="$(mktemp -d)"
           trap 'rm -rf "$workspace"' EXIT
           target="$workspace/backend"
-          mkdir -p "$target" "$workspace/app"
+          mkdir -p "$target" "$workspace/app" "$workspace/bo"
           git -C qualification-app archive HEAD | tar -x -C "$workspace/app"
+          git -C qualification-bo archive HEAD | tar -x -C "$workspace/bo"
           head="$(git rev-parse HEAD)"
           git -C qualification-back archive HEAD | tar -x -C "$target"
           rm "$target/composer.lock"
@@ -170,6 +173,7 @@ jobs:
             npm run check
             npm run build
           )
+          (cd "$workspace/bo" && PUBLIC_API_URL=http://localhost:4173 npm ci --no-audit --no-fund && PUBLIC_API_URL=http://localhost:4173 npm run check && PUBLIC_API_URL=http://localhost:4173 npm run build)
           command -v sqlite3 || (sudo apt-get update -qq && sudo apt-get install -y sqlite3)
           printf 'DATABASE_URL="%s"\n' "$DATABASE_URL" > "$target/.env.local"
           php back/tests/Fixtures/Composer/qualify-native-transaction-refusal.php "$target"
@@ -194,12 +198,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-app
-          ref: d7969ca135a8252a3a7ae68cabb311a2801db539
+          ref: 00d75b34e254297b878d7bd31e458ba8d3e3c2cb
           path: assembled-app
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-users
-          ref: 1e680f63152db63ebe29b1de01b76b4f2eeb9e45
+          ref: 8db13c589310232558252bd7877ba01540f405a3
           path: qualification-users
       - uses: actions/checkout@v4
         with:
@@ -209,7 +213,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-tracking
-          ref: 341ab184562177697205f68d00f1cefeca92113a
+          ref: 9798ef0e70b653a03b2eba4e2f3d5a5ac7a2acb7
           path: qualification-tracking
       - uses: actions/setup-node@v4
         with:

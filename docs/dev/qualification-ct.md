@@ -78,3 +78,9 @@ Correctif 6D.2 / Precache regression: la PR Back #54 invalide le cache Symfony g
 Lot 6D.3 / Native reinstall: le même workspace après retrait est réinstallé via le runner Composer, avec les contrôles de migrations, données, paramètres, traductions, HTTP et build. Live OAuth and published CLI/Flex CT remain mandatory.
 
 Correctif 6D.3 / Repository priority: le dépôt VCS officiel nommé est préconfiguré derrière le path de qualification ; le test vérifie l'ordre avant require et conserve les contrôles du SHA, du symlink et des données après réinstallation. No change to native Tooling repository policy.
+
+## Requalification sur dev / Integrated dev requalification
+
+Les références historiques ci-dessus sont conservées comme historique de qualification, non comme instructions d'installation. Le nouveau job résout les dépendances intégrées `dev-dev`, vérifie les SHA dans le lock, et assemble Back/App/BO aux révisions intégrées. Les dictionnaires BO (cinq clés FR/EN) sont vérifiés en plus des 21 clés App ; le retrait et la réinstallation couvrent leurs fichiers et leur catalogue. Aucun CT réel ni publication n'est acquis par ce changement.
+
+Historical feature references above are evidence only. The new job resolves integrated dev dependencies, checks lock revisions and qualifies App and BO dictionary lifecycle. Real CT, diagnostics and catalog publication remain open.

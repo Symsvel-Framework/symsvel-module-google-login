@@ -12,6 +12,7 @@
     ],
     "components": {
         "back": "back",
+        "bo": "bo",
         "app": "app"
     },
     "documentation": {

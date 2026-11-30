@@ -57,6 +57,8 @@ function snapshot(string $root, array $google): array
         dirname($root).'/app/src/lib/modules/google-login/google-sans-latin-500-normal.woff2',
         dirname($root).'/app/src/lib/translations/google-login/en.ts',
         dirname($root).'/app/src/lib/translations/google-login/fr.ts',
+        dirname($root).'/bo/src/lib/translations/google-login/en.ts',
+        dirname($root).'/bo/src/lib/translations/google-login/fr.ts',
     ];
     foreach ($google as $receipt) {
         $paths[] = $root.'/migrations/'.substr($receipt['doctrine'], strlen('DoctrineMigrations\\')).'.php';

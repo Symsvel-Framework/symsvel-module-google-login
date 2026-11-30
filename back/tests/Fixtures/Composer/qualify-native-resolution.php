@@ -15,13 +15,13 @@ if ($source === false || $target === false || $source === $target ||
 }
 
 $pins = [
-    'module-auth' => ['dev-feat/external-app-login', '4470541a092508162e12ee525d4226599306525e'],
-    'module-settings' => ['dev-feat/persisted-setting-revisions', 'dae55b15855fd8cc63b802d58348eb0f3ef9cb8a'],
-    'module-two-factor' => ['dev-feat/guarded-external-login', '21a53b0fbf192651b8d3ba22b5439861626ef998'],
-    'module-users' => ['dev-feat/app-credential-confirmation', '1e680f63152db63ebe29b1de01b76b4f2eeb9e45'],
+    'module-auth' => ['dev-dev', '7491f6d51e05d2c00551ce7fbbea4bd5e808b9b0'],
+    'module-settings' => ['dev-dev', '50a3e3f9ad14a35eed9b797a71864272d8f3aa20'],
+    'module-two-factor' => ['dev-dev', '632d40d52ff4887f590a64bb238a3161c8d9aa84'],
+    'module-users' => ['dev-dev', '8db13c589310232558252bd7877ba01540f405a3'],
     'module-gdpr' => ['dev-dev', 'da9cc767011b2957dd735c21560b46daa04074ea'],
-    'module-tracking' => ['dev-feat/exclude-oauth-callback', '341ab184562177697205f68d00f1cefeca92113a'],
-    'tooling' => ['dev-dev', '0a6076c446c57d6e4313791695239c0e75f0e4f3'],
+    'module-tracking' => ['dev-dev', '9798ef0e70b653a03b2eba4e2f3d5a5ac7a2acb7'],
+    'tooling' => ['dev-dev', '6bac0cd82a9b17bfde44807a5282a07ddd54ae22'],
 ];
 $manifest = json_decode((string) file_get_contents($target.'/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 $google = 'symsvel-framework/module-google-login';
@@ -36,7 +36,7 @@ if ($mode === '--prepare') {
     }
     foreach ($pins as $slug => [$branch, $sha]) {
         $package = 'symsvel-framework/'.$slug;
-        $constraint = $branch.'#'.$sha.($branch === 'dev-dev' ? '' : ' as dev-dev');
+        $constraint = $branch; // Normal dev graph; verify the integrated revision in the lock.
         if ($slug === 'tooling') {
             $manifest['require-dev'][$package] = $constraint;
         } else {

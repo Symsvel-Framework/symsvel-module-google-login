@@ -94,6 +94,7 @@ try {
     verify((int) $db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts') === 0, 'Old authorization resurrected.');
     verify($db->fetchOne('SELECT value FROM symsvel_settings WHERE setting_key = ?', ['google-login.enabled']) === '0', 'Reinstalled provider must be disabled.');
     verify((int) $db->fetchOne("SELECT COUNT(*) FROM symsvel_translations WHERE scope = 'app' AND translation_key LIKE 'google-login.%' AND language IN ('en','fr')") === 42, 'Native bilingual translation rows missing or duplicated.');
+    verify((int) $db->fetchOne("SELECT COUNT(*) FROM symsvel_translations WHERE scope = 'bo' AND translation_key LIKE 'google-login.%' AND language IN ('en','fr')") === 10, 'Native bilingual BO metadata rows missing or duplicated.');
 } finally {
     $db->close();
 }

@@ -15,3 +15,9 @@ Le serveur statique App doit envoyer `Referrer-Policy: no-referrer` dès la rép
 Prévenir les utilisateurs, leur permettre de définir un mot de passe et de dissocier Google depuis leur profil. Lorsque toutes les associations ont disparu, désactiver Google Login dans Settings. Arrêter les écritures API/BO et workers pour la maintenance, puis utiliser uniquement la commande native de retrait SymSvel. Le garde de migration bloque le retrait si une association subsiste, même sur un compte désactivé, ou si Google Login est encore activé. Ne pas contourner le garde par Composer direct, modification des tables ou migration manuelle. Le retrait réel doit être validé au CT avant mise en production.
 
 Le bouton utilise un logo Google issu des ressources officielles embarquées dans le build App. Aucun SDK Google ni appel à une police distante au chargement. Google Sans Medium est embarquée dans le module sous licence OFL 1.1, sans installation de police sur les postes. Vérifier le rendu visuel sur les postes de qualification avant publication.
+
+## Métadonnées bilingues / Bilingual metadata
+
+L'accordéon Google et ses quatre paramètres utilisent le dictionnaire natif BO FR/EN, avec repli anglais. Aucun écran de connexion Google n'est installé dans le BO. Les valeurs et secrets restent gérés par Settings.
+
+The Google accordion and all four setting labels use native FR/EN BO dictionaries with English fallback. No Google login screen or runtime is installed in BO. Settings still owns values and secrets.
