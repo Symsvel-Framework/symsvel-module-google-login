@@ -39,3 +39,7 @@ LoginAction est monté par le glob natif de l'App, demande status sans cookie, e
 Correction qualification 3A : les imports TypeScript via le mapping package.json `#lib/*` utilisent le suffixe `.js` (résolution TypeScript vers `.ts`), contrairement aux imports de composants `.svelte`. La CI assemblée utilise Node 22, version cible SymSvel. Les tests de flux existants restent obligatoires.
 
 Qualification lint : exception ESLint limitée à replaceState du callback, qui conserve le chemin courant (y compris le préfixe de déploiement) et retire query/hash avant tout échange. Aucun changement du flux ni des tests existants.
+
+## Lot 3B : profil Svelte
+
+ProfileSecurity.svelte utilise le point d'extension natif Users (prop language). Lecture authentifiée via appApi ; seuls les booléens stricts enabled et linked autorisent les actions. Un compte lié reste dissociable si Google Login est désactivé. Le départ link réutilise la preuve d'onglet et prepareRedirect ; aucun mot de passe avant le retour Google. La dissociation exige mot de passe et facteur applicable, efface immédiatement les champs, appelle appApi puis logoutApp et revient à /login après confirmation explicite de révocation. Erreurs génériques traduites FR/EN. Tests des quatre combinaisons, réponses invalides et confirmation de révocation. La QA assemble le profil Users au commit isolé 1e680f6 (référence temporaire à retirer avant intégration). Tests navigateur et HTTP intégrés encore requis.

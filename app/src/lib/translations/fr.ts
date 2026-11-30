@@ -10,5 +10,14 @@ export default {
   "submit": "Associer le compte Google",
   "linked": "Compte Google associé.",
   "profile": "Retour au profil",
-  "cancelled": "Annuler"
+  "cancelled": "Annuler",
+  "loading": "Chargement des paramètres de connexion Google…",
+  "notLinked": "Aucun compte Google associé.",
+  "disabled": "La connexion Google est actuellement désactivée.",
+  "link": "Associer un compte Google",
+  "unlink": "Dissocier le compte Google",
+  "unlinkHelp": "Un mot de passe local utilisable est obligatoire. Si votre compte a été créé via Google, définissez-en un avec Mot de passe oublié. La dissociation ferme vos sessions SymSvel.",
+  "unlinkFailed": "Impossible de dissocier le compte Google. Vérifiez votre mot de passe et votre second facteur, ou réinitialisez votre mot de passe.",
+  "profileFailed": "Impossible de charger les paramètres de connexion Google.",
+  "retry": "Réessayer"
 };
