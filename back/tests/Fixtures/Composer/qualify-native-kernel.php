@@ -36,16 +36,6 @@ $_SERVER['APP_SECRET'] = $_ENV['APP_SECRET'] = 'qualification-only-not-a-product
 $kernel = new \App\Kernel('test', false);
 try {
     $kernel->boot();
-    $app = new \Symfony\Bundle\FrameworkBundle\Console\Application($kernel);
-    $app->setAutoExit(false);
-    $output = new \Symfony\Component\Console\Output\BufferedOutput();
-    $input = new \Symfony\Component\Console\Input\ArrayInput(['command' => 'lint:container', '--no-interaction' => true]);
-    $exit = $app->run($input, $output);
-    echo $output->fetch();
-    if ($exit !== 0) {
-        throw new RuntimeException('Installed Back container failed lint.');
-    }
-
     $routes = $kernel->getContainer()->get('router')->getRouteCollection();
     $expected = [
         'symsvel_google_login_start' => '/apiopen/google-login/start',
@@ -69,7 +59,7 @@ try {
     if ($actual !== $expected) {
         throw new RuntimeException('Unexpected installed Google routes: '.json_encode($actual, JSON_THROW_ON_ERROR));
     }
-    echo "Installed Back container and six Google POST routes qualified.\n";
 } finally {
     $kernel->shutdown();
 }
+echo "Installed Back kernel, six Google POST routes and shutdown qualified.\n";

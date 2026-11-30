@@ -116,6 +116,7 @@ jobs:
           test -L "$target/vendor/symsvel-framework/module-google-login"
           php "$target/scripts/symsvel-module-precache.php"
           php back/tests/Fixtures/Composer/qualify-native-kernel.php "$target"
+          (cd "$target" && APP_ENV=test APP_DEBUG=0 APP_SECRET=qualification-only-not-a-production-secret php bin/console lint:container --no-interaction)
 
   app-integration:
     runs-on: ubuntu-24.04

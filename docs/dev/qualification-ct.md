@@ -60,3 +60,5 @@ Lot 6A.1 / Native project resolution: le job `native-project-resolution` vérifi
 Lot 6B.1 / Native removal: la QA vérifie les sorties Doctrine et la récupération SQL avec le vrai exécuteur de retrait des migrations sur SQLite. Full Composer removal and installed-project CT remain mandatory.
 
 Lot 6C.1 / Installed kernel: la qualification ajoute le kernel Back réel dans une fixture installée sans Flex ni scripts Composer, avec enregistrement explicite du bundle map natif et vérification des six routes Google. Full Flex/CLI installation and local CT remain mandatory.
+
+Correctif 6C.1 / Kernel lifecycle: le contrôle du routeur et du shutdown utilise un kernel dédié ; `lint:container` est exécuté séparément via le vrai `bin/console`. Both commands must exit successfully; a route-success message alone is not sufficient.
