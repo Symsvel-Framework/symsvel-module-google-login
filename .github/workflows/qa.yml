@@ -132,6 +132,118 @@ jobs:
           php "$target/scripts/symsvel-module-precache.php"
           php back/tests/Fixtures/Composer/qualify-native-kernel.php "$target"
           (cd "$target" && APP_ENV=test APP_DEBUG=0 APP_SECRET=qualification-only-not-a-production-secret php bin/console lint:container --no-interaction)
+          export APP_ENV=test APP_DEBUG=0 APP_SECRET=qualification-only-not-a-production-secret
+          export DATABASE_URL="sqlite:///$target/var/qualification.sqlite"
+          export SYMSVEL_APP_ORIGIN=https://app.qualification.test
+          export SYMSVEL_CORS_ALLOW_ORIGIN='^https://app\.qualification\.test
+  app-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-app
+          ref: d7969ca135a8252a3a7ae68cabb311a2801db539
+          path: assembled-app
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-users
+          ref: 1e680f63152db63ebe29b1de01b76b4f2eeb9e45
+          path: qualification-users
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-gdpr
+          ref: da9cc767011b2957dd735c21560b46daa04074ea
+          path: qualification-gdpr
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-tracking
+          ref: 341ab184562177697205f68d00f1cefeca92113a
+          path: qualification-tracking
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: assembled-app/package-lock.json
+      - name: Assemble Google Login module
+        run: |
+          mkdir -p assembled-app/src/lib/modules/google-login/routes/google-login/callback assembled-app/src/routes/google-login/callback assembled-app/src/lib/translations/google-login
+          cp app/src/lib/modules/google-login/*.ts app/src/lib/modules/google-login/*.svelte app/src/lib/modules/google-login/*.png app/src/lib/modules/google-login/*.woff2 app/src/lib/modules/google-login/*.txt assembled-app/src/lib/modules/google-login/
+          cp app/src/lib/translations/*.ts assembled-app/src/lib/translations/google-login/
+          cp app/src/routes/google-login/callback/+page.svelte assembled-app/src/lib/modules/google-login/routes/google-login/callback/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/google-login/routes/google-login/callback/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/google-login/callback/+page.svelte
+          cp app/tests/google-login.test.ts assembled-app/src/lib/modules/google-login/flow.test.ts
+          cp app/tests/google-login-profile.test.ts assembled-app/src/lib/modules/google-login/profile.test.ts
+          mkdir -p assembled-app/e2e
+          cp app/tests/google-login.e2e.ts assembled-app/e2e/google-login.e2e.ts
+          mkdir -p assembled-app/src/lib/modules/users/routes/profile assembled-app/src/routes/profile assembled-app/src/lib/translations/users
+          cp qualification-users/app/src/lib/modules/users/*.ts assembled-app/src/lib/modules/users/
+          cp qualification-users/app/src/lib/translations/*.ts assembled-app/src/lib/translations/users/
+          cp qualification-users/app/src/routes/profile/+page.svelte assembled-app/src/lib/modules/users/routes/profile/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/users/routes/profile/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/profile/+page.svelte
+      - name: Check assembled App
+        working-directory: assembled-app
+        run: |
+          npm ci
+          npm run format
+          npm run check
+          npm run lint
+          npm run build
+          npm run test:unit -- --run --project server
+
+      - name: Google Login browser qualification
+        working-directory: assembled-app
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test e2e/google-login.e2e.ts --workers=1
+
+      - name: Assemble optional GDPR and Tracking for callback isolation
+        run: |
+          mkdir -p assembled-app/src/lib/modules/gdpr/routes/privacy assembled-app/src/lib/modules/tracking assembled-app/src/lib/translations/gdpr assembled-app/src/routes/privacy assembled-app/src/routes/tracking-public
+          cp qualification-gdpr/app/src/lib/modules/gdpr/*.ts qualification-gdpr/app/src/lib/modules/gdpr/*.svelte assembled-app/src/lib/modules/gdpr/
+          cp qualification-gdpr/app/src/lib/translations/*.ts assembled-app/src/lib/translations/gdpr/
+          cp qualification-gdpr/app/src/routes/privacy/+page.svelte assembled-app/src/lib/modules/gdpr/routes/privacy/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/gdpr/routes/privacy/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/privacy/+page.svelte
+          cp qualification-tracking/app/src/lib/modules/tracking/*.ts assembled-app/src/lib/modules/tracking/
+          cp app/tests/google-login-tracking.e2e.ts assembled-app/e2e/google-login-tracking.e2e.ts
+          printf '<h1>Public tracking fixture</h1>\n' > assembled-app/src/routes/tracking-public/+page.svelte
+          # Only the synthetic fixture route becomes public, never the production routes.
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'assembled-app/src/lib/app/public-routes.ts';
+          const source = readFileSync(path, 'utf8');
+          const marker = /export\s+function\s+isPublicAppRoute\s*\(\s*path\s*:\s*string\s*\)\s*:\s*boolean\s*\{/g;
+          if ([...source.matchAll(marker)].length !== 1 || source.includes('/tracking-public')) {
+            throw new Error('Unexpected App public route classifier; refusing to patch fixture');
+          }
+          const patched = source.replace(marker, match => match + "\n  if (path === '/tracking-public') return true;");
+          writeFileSync(path, patched);
+          NODE
+      - name: Verify callback isolation with optional modules assembled
+        working-directory: assembled-app
+        env:
+          PUBLIC_API_URL: http://localhost:4173
+          PUBLIC_TRACKING_ROUTES: /tracking-public
+        run: |
+          npm run format
+          npm run check
+          npm run lint
+          npx playwright test e2e/google-login-tracking.e2e.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: google-login-browser-failure
+          path: assembled-app/test-results/
+          if-no-files-found: ignore
+
+          mkdir -p "$target/var"
+          (
+            cd "$target"
+            php bin/console doctrine:migrations:execute 'DoctrineMigrations\Version20000000000000' --up --no-interaction
+            php bin/console symsvel:module:migrations:compile --source=composer --workspace="$target" --execute --no-interaction
+            php bin/console symsvel:settings:sync --no-interaction
+          )
+          php back/tests/Fixtures/Composer/qualify-native-http.php "$target"
 
   app-integration:
     runs-on: ubuntu-24.04

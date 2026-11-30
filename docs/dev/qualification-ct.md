@@ -64,3 +64,5 @@ Lot 6C.1 / Installed kernel: la qualification ajoute le kernel Back réel dans u
 Correctif 6C.1 / Kernel lifecycle: le contrôle du routeur et du shutdown utilise un kernel dédié ; `lint:container` est exécuté séparément via le vrai `bin/console`. Both commands must exit successfully; a route-success message alone is not sufficient.
 
 Correctif 6C.1 bis / Composer authentication: les jobs PHP utilisent le token éphémère GitHub ; seul le plugin Symfony Runtime est autorisé dans le manifeste de qualification jetable pour produire le bootstrap du vrai `bin/console`. Flex reste désactivé. The exact authentication failure cause is not established; native lint must still pass.
+
+Lot 6C.2 / Native migrated HTTP: la CI ajoute les migrations et Settings natifs dans le Back jetable, avec neuf requêtes kernel sans appel Google réel. Validation CI du nouveau lot requise. The test does not replace real Setup Wizard, OAuth or CLI CT.
