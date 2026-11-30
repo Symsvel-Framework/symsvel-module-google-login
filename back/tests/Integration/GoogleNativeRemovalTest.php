@@ -7,6 +7,7 @@ namespace SymSvel\Module\GoogleLogin\Tests\Integration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use SymSvel\Tooling\Module\ModuleManifest;
 use SymSvel\Tooling\Module\ModuleMigrationCatalog;
 use SymSvel\Tooling\Module\ModuleMigrationCompiler;
 use SymSvel\Tooling\Module\ModuleMigrationExecutor;
@@ -38,7 +39,9 @@ final class GoogleNativeRemovalTest extends TestCase
         $this->root = sys_get_temp_dir().'/symsvel-google-native-removal-'.bin2hex(random_bytes(8));
         mkdir($this->root.'/bin', 0700, true);
         $module = $this->root.'/modules/google-login';
-        foreach (['Migration', 'back', 'app', 'docs/dev', 'docs/user', 'docs/admin'] as $directory) {
+        // Mirror the real, validated manifest instead of maintaining a second scope list.
+        $manifest = (new ModuleManifest())->read($source);
+        foreach (['Migration', ...array_values($manifest['components']), ...array_values($manifest['documentation'])] as $directory) {
             mkdir($module.'/'.$directory, 0700, true);
         }
         copy($source.'/module.json', $module.'/module.json');
