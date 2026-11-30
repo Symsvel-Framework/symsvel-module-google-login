@@ -6,7 +6,7 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 
 | Dépôt | Commit qualifié | QA |
 |---|---|---|
-| Google Login | cc5d2c3388f2c769537f9e0b74125785778a10c6 | 46406391618 (6/6) |
+| Google Login | 3bcec9530b384435bc7c3e0ae5040bc63973a0b0 | 46407646832 (6/6) |
 | Auth | 4470541a092508162e12ee525d4226599306525e | 46395747581 |
 | Settings | dae55b15855fd8cc63b802d58348eb0f3ef9cb8a | 46255400781 |
 | TwoFactor | 21a53b0fbf192651b8d3ba22b5439861626ef998 | 46257625012 |
@@ -70,3 +70,5 @@ Lot 6C.2 / Native migrated HTTP: la CI ajoute les migrations et Settings natifs 
 Lot 6C.3 / Native App distribution: la fixture ajoute la distribution réelle des ressources App et des dictionnaires via Tooling, le contrôle des empreintes et de l'idempotence, puis le build statique. Native App distribution and build qualification do not replace full CLI or real OAuth CT.
 
 Lot 6D.1 / Composer transaction refusal: les deux refus de retrait sont exercés par le runner natif avec checkpoint SQL et snapshots du workspace installé. Successful removal and full CLI/Flex CT remain separate.
+
+Lot 6D.2 / Successful removal: qualification de la vraie transaction Composer après retrait de l'association de fixture, avec bundle map et auto-scripts adaptés au Back jetable sans Flex. Vérification du nettoyage et du build restant. Real unlink, reinstall and published CLI/Flex CT remain separate.

@@ -173,6 +173,13 @@ jobs:
           command -v sqlite3 || (sudo apt-get update -qq && sudo apt-get install -y sqlite3)
           printf 'DATABASE_URL="%s"\n' "$DATABASE_URL" > "$target/.env.local"
           php back/tests/Fixtures/Composer/qualify-native-transaction-refusal.php "$target"
+          php back/tests/Fixtures/Composer/qualify-native-transaction-removal.php "$target"
+          (
+            cd "$target"
+            php bin/console debug:router --format=json --no-interaction > "$workspace/routes-after-removal.json"
+          )
+          php -r '$routes = json_decode(file_get_contents($argv[1]), true, 32, JSON_THROW_ON_ERROR); foreach (array_keys($routes) as $name) { if (str_starts_with($name, "symsvel_google_")) { throw new RuntimeException("Google route survived removal: ".$name); } }' "$workspace/routes-after-removal.json"
+          (cd "$workspace/app" && PUBLIC_API_URL=http://localhost:4173 npm run check && PUBLIC_API_URL=http://localhost:4173 npm run build)
 
   app-integration:
     runs-on: ubuntu-24.04
