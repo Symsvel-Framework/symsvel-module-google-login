@@ -15,7 +15,7 @@
 > [!WARNING]
 > **SymSvel est en cours de développement.** Les fonctionnalités et procédures peuvent évoluer ou présenter des anomalies. **Utilisation à vos risques et périls.**
 
-Module facultatif, en cours de développement, destiné à la **connexion Google côté App**. Ce dépôt est encore un squelette technique : il ne constitue pas à lui seul un parcours de connexion prêt pour la production.
+Module facultatif, en cours de développement, destiné à la **connexion Google côté App**. Le parcours est implémenté sur une branche de qualification et reste non publié. Les crash-tests locaux et la validation finale sont indispensables avant utilisation en production.
 
 ---
 

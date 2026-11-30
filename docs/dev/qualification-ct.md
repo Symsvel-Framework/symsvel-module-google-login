@@ -1,0 +1,54 @@
+# Qualification locale Google Login (préparation, non publiée)
+
+Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une autorisation de merge, de release, d'installation en production ou de publication dans Flex/Satis. Aucun CT réel n'a encore été exécuté. Utiliser un workspace jetable, des comptes de test et des secrets OAuth de test, jamais des données métier.
+
+## Références de qualification
+
+| Dépôt | Commit qualifié | QA |
+|---|---|---|
+| Google Login | 7ebf5b8ab2a25fe8dd31b3a7b2853d66d1c757a8 | 46385879355 (5/5) |
+| Auth | 373da5d9544cb2910ff8f117fefc0a36a5d32479 | 46257271888 |
+| Settings | dae55b15855fd8cc63b802d58348eb0f3ef9cb8a | 46255400781 |
+| TwoFactor | 21a53b0fbf192651b8d3ba22b5439861626ef998 | 46257625012 |
+| App | d7969ca135a8252a3a7ae68cabb311a2801db539 | 46373081025 |
+| Users | 1e680f63152db63ebe29b1de01b76b4f2eeb9e45 | 46282948196 |
+| GDPR | da9cc767011b2957dd735c21560b46daa04074ea | 46244280662 |
+| Tracking | 341ab184562177697205f68d00f1cefeca92113a | 46372461505 |
+
+Ces SHA décrivent le socle de qualification et non un assemblage publié. Recontrôler les HEAD, les CI et les dépendances résolues avant le CT. Les PR existantes restent isolées. Les références et alias Composer temporaires ne doivent pas parvenir aux packages publiés.
+
+## Préconditions bloquantes
+
+- Bouton Google : utiliser la version actuelle de l'asset officiel, localement, sans SDK ni requête distante au rendu. Vérifier la conformité à [Google Identity Branding Guidelines](https://developers.google.com/identity/branding-guidelines), y compris texte localisé, logo et contraste ; comparer en thèmes et tailles d'écran réellement utilisés. La vérification visuelle et l'intégration de l'asset ne sont pas encore faites.
+- Préparer un assemblage de qualification isolé des références ci-dessus. Ne pas supposer que `symsvel require` peut déjà résoudre Google Login : recettes et Satis ne sont pas publiés. Le modèle Flex du module est corrigé mais garde son marqueur de ref.
+- Actualiser le registre global des versions de migrations dans Tooling avant intégration : vérifier les versions 20261129103901, 20261129104001, 20261129112001, 20261130100001 et celles des autres modules en cours.
+- Configurer un client OAuth Web de test dans Google Cloud, avec l'URI de retour exacte de l'App. Utiliser HTTPS sur un domaine admissible ou une origine loopback HTTP autorisée ; ne pas supposer qu'un domaine .local est accepté par Google.
+- Vérifier que le serveur statique répond avec Referrer-Policy: no-referrer dès le premier chargement du callback. Ne pas journaliser les paramètres OAuth, les corps sensibles ni les secrets.
+
+## Séquence de CT
+
+Pour chaque scénario noter le résultat, le moteur SQL, les SHA réellement installés et, si nécessaire, le code de réponse ou l'erreur expurgée. Ne pas copier les tokens, cookies, codes OAuth, secrets TOTP ni mots de passe dans les comptes rendus.
+
+| ID | Action | Résultat attendu |
+|---|---|---|
+| CT01 | Installer dans un nouveau projet App et exécuter Setup, puis installer le module par le parcours natif de qualification | Installation, migrations, recette, dictionnaires et build App cohérents ; fournisseur désactivé par défaut |
+| CT02 | Tester le projet sans App, puis l'assemblage App | Aucun bouton BO ; aucun runtime Google ajouté au BO/Front ; absence de régression native |
+| CT03 | Configurer le client de test et activer Google Login | Bouton localisé visible, aucune ressource Google chargée au repos ; callback exact, secret privé |
+| CT04 | Se connecter avec un nouveau compte Gmail de test, puis recommencer avec le même sub | Un seul compte local, adresse vérifiée, session native ; aucun token Google conservé |
+| CT05 | Essayer une adresse locale existante non liée, puis associer explicitement depuis le profil | Pas de fusion par email ; confirmation locale obligatoire ; connexion Google ultérieure possible |
+| CT06 | Annuler le consentement Google, utiliser un mauvais onglet, rejouer le callback ou attendre son expiration | Aucune session ; aucun rejeu ; URL nettoyée et erreur générique |
+| CT07 | Activer TwoFactor et tester enrôlement, TOTP et code de secours | Aucune session avant validation ; code de secours non réutilisable |
+| CT08 | Désactiver/réactiver le fournisseur pendant une autorisation ou un challenge | Autorisation antérieure invalide ; sessions natives déjà émises inchangées |
+| CT09 | Autoriser GDPR/Tracking puis ouvrir le callback après navigation | Aucun SDK de tracking sur le callback ; consentement conservé ; no-referrer HTTP |
+| CT10 | Tester dissociation avec mot de passe erroné, facteur absent, puis confirmation valide, fournisseur désactivé | Refus des erreurs ; dissociation valide, révocation des sessions du seul compte concerné |
+| CT11 | Créer un compte Google, définir un mot de passe via récupération native et tester la connexion locale | Moyen de connexion alternatif opérationnel avant dissociation |
+| CT12 | Qualifier anonymisation et suppression sur comptes jetables avec préavis réellement confirmé et délai applicable | Aucune purge de compte avec session active ; effacement des associations et données de sécurité ; autres comptes intacts |
+| CT13 | Tenter le retrait avec une association restante, puis avec fournisseur encore activé | Refus, restauration et intégrité des fichiers/BDD/receipts à vérifier |
+| CT14 | Dissocier tous les comptes, désactiver le fournisseur, arrêter les écritures concurrentes puis retirer par la CLI | Migrations descendantes, fichiers, routes, traductions et builds cohérents ; connexion locale toujours disponible |
+| CT15 | Réinstaller dans le même workspace | Pas de collision de recette/migration ni de résurrection d'association ou grant précédent |
+
+La matrice CI a déjà exécuté les scénarios de services sur SQLite, PostgreSQL 16, MySQL 8.4 et MariaDB 11.4. Elle ne remplace pas les CT de l'installation, de l'HTTP réel, des courses concurrentes ni de la désinstallation via CLI. Le CT initial peut utiliser SQLite ; qualifier ensuite les moteurs réels selon la procédure native de projet.
+
+## Clôture
+
+Les résultats restent à renseigner. Ne déclarer le module prêt à publier qu'après correction de tout défaut, documentation finale, CI verte sur les références intégrées, CT mainteneur validés, suppression des alias et références temporaires et autorisation explicite de publication. Les catalogues Recipes/Satis sont sur main et n'ont pas été modifiés pendant ce chantier.
