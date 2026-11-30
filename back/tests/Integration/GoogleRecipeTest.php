@@ -55,9 +55,9 @@ final class GoogleRecipeTest extends TestCase
                 foreach ($class->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
                     foreach ($method->getAttributes(Route::class) as $attribute) {
                         $route = $attribute->newInstance();
-                        self::assertSame(['POST'], $route->getMethods());
-                        self::assertArrayNotHasKey($route->getName(), $actual);
-                        $actual[$route->getName()] = $route->getPath();
+                        self::assertSame(['POST'], $route->methods);
+                        self::assertArrayNotHasKey($route->name, $actual);
+                        $actual[$route->name] = $route->path;
                     }
                 }
             }
