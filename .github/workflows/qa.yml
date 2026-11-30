@@ -54,6 +54,8 @@ jobs:
           printf '<script lang="ts">\n  import ModulePage from "#lib/modules/google-login/routes/google-login/callback/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/google-login/callback/+page.svelte
           cp app/tests/google-login.test.ts assembled-app/src/lib/modules/google-login/flow.test.ts
           cp app/tests/google-login-profile.test.ts assembled-app/src/lib/modules/google-login/profile.test.ts
+          mkdir -p assembled-app/e2e
+          cp app/tests/google-login.e2e.ts assembled-app/e2e/google-login.e2e.ts
           mkdir -p assembled-app/src/lib/modules/users/routes/profile assembled-app/src/routes/profile assembled-app/src/lib/translations/users
           cp qualification-users/app/src/lib/modules/users/*.ts assembled-app/src/lib/modules/users/
           cp qualification-users/app/src/lib/translations/*.ts assembled-app/src/lib/translations/users/
@@ -68,3 +70,9 @@ jobs:
           npm run lint
           npm run build
           npm run test:unit -- --run --project server
+
+      - name: Google Login browser qualification
+        working-directory: assembled-app
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test e2e/google-login.e2e.ts --workers=1
