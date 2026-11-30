@@ -22,7 +22,13 @@ jobs:
           extensions: pdo_sqlite, sodium, intl
       # CI only: resolve the isolated Auth/Settings drafts under Users' dev-dev constraints.
       - run: composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev' 'symsvel-framework/module-settings:dev-feat/persisted-setting-revisions as dev-dev' 'symsvel-framework/module-users:dev-feat/app-credential-confirmation as dev-dev'
-      - run: composer install --no-interaction --prefer-dist
+      - name: Install Composer dependencies with the read-only GitHub token
+        env:
+          SYMSVEL_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export COMPOSER_AUTH="$(php -r 'echo json_encode(["github-oauth" => ["github.com" => getenv("SYMSVEL_READ_TOKEN")]], JSON_THROW_ON_ERROR);')"
+          composer install --no-interaction --prefer-dist
       - run: find back/src back/tests Migration -name '*.php' -print0 | xargs -0 -r -n 1 php -l
       - name: Ensure native SQLite backup client
         run: command -v sqlite3 || (sudo apt-get update -qq && sudo apt-get install -y sqlite3)
@@ -72,7 +78,13 @@ jobs:
           php-version: '8.4'
           extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl
       - run: composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev' 'symsvel-framework/module-settings:dev-feat/persisted-setting-revisions as dev-dev' 'symsvel-framework/module-users:dev-feat/app-credential-confirmation as dev-dev'
-      - run: composer install --no-interaction --prefer-dist
+      - name: Install Composer dependencies with the read-only GitHub token
+        env:
+          SYMSVEL_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export COMPOSER_AUTH="$(php -r 'echo json_encode(["github-oauth" => ["github.com" => getenv("SYMSVEL_READ_TOKEN")]], JSON_THROW_ON_ERROR);')"
+          composer install --no-interaction --prefer-dist
       - name: Run the native account, authorization and removal scenarios
         env:
           SYMSVEL_GOOGLE_TEST_DB: ${{ matrix.engine }}
@@ -112,7 +124,10 @@ jobs:
           composer --working-dir="$target" update --no-install --no-scripts --no-plugins --no-interaction --no-progress --prefer-dist
           php back/tests/Fixtures/Composer/qualify-native-resolution.php "$target" --verify "$head"
           composer --working-dir="$target" audit --locked
-          composer --working-dir="$target" install --no-scripts --no-plugins --no-interaction --no-progress --prefer-dist
+          # Only Symfony Runtime is authorized by the disposable root manifest.
+          composer --working-dir="$target" install --no-scripts --no-interaction --no-progress --prefer-dist
+          composer --working-dir="$target" dump-autoload --no-interaction
+          test -f "$target/vendor/autoload_runtime.php"
           test -L "$target/vendor/symsvel-framework/module-google-login"
           php "$target/scripts/symsvel-module-precache.php"
           php back/tests/Fixtures/Composer/qualify-native-kernel.php "$target"

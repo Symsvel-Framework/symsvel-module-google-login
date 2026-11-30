@@ -44,6 +44,9 @@ if ($mode === '--prepare') {
         }
     }
     $manifest['require'][$google] = 'dev-dev';
+    // Allow only Symfony Runtime to generate its real autoload_runtime.php.
+    // Flex and all other Composer plugins remain disabled in this fixture.
+    $manifest['config']['allow-plugins'] = ['symfony/runtime' => true, '*' => false];
     array_unshift($manifest['repositories'], [
         'type' => 'path',
         'url' => $source,
