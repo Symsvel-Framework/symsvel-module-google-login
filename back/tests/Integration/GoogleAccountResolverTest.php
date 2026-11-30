@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\GoogleLogin\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
+use SymSvel\Module\GoogleLogin\Tests\Support\IsolatedDatabase;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
@@ -74,6 +74,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 final class GoogleAccountResolverTest extends TestCase
 {
     private Connection $db;
+    private ?IsolatedDatabase $database = null;
     private GoogleIdentityStore $identities;
     private GoogleAccountResolver $resolver;
     private UserAdministration $users;
@@ -82,20 +83,16 @@ final class GoogleAccountResolverTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $this->db->executeStatement('PRAGMA foreign_keys = ON');
+        $this->database = IsolatedDatabase::open();
+        $this->db = $this->database->connection;
         $schema = new Schema();
         AuthTokenSchema::apply($schema);
         PasswordResetLimitSchema::apply($schema);
-        $table = $schema->createTable('symsvel_users');
-        $table->addColumn('id', 'integer', ['autoincrement' => true]);
-        $table->addColumn('email', 'string', ['length' => 254]);
-        $table->addColumn('password_hash', 'string', ['length' => 255]);
-        $table->addColumn('enabled', 'boolean');
-        foreach (['language', 'email_verified_at', 'anonymized_at', 'last_login'] as $column) $table->addColumn($column, 'string', ['notnull' => false]);
-        $table->addColumn('created_at', 'string');
-        $table->setPrimaryKey(['id']);
-        $table->addUniqueIndex(['email']);
+        foreach (['20200101000230', '20261115000002', '20261117000002', '20261127134501', '20261128101501'] as $version) {
+            require_once dirname(__DIR__, 3).'/vendor/symsvel-framework/module-users/Migration/Version'.$version.'.php';
+            $class = 'DoctrineMigrations\\Version'.$version;
+            (new $class($this->db, new \Psr\Log\NullLogger()))->up($schema);
+        }
         foreach (['20261129103901', '20261129104001', '20261129112001'] as $version) {
             require_once dirname(__DIR__, 3).'/Migration/Version'.$version.'.php';
             $class = 'DoctrineMigrations\\Version'.$version;
@@ -107,17 +104,27 @@ final class GoogleAccountResolverTest extends TestCase
         $status = new class($this->db) implements TransactionalPrincipalStatus {
             public function __construct(private Connection $db) {}
             public function isActive(TokenSubject $subject): bool {
-                return $subject->context === 'app' && $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = 1 AND email_verified_at IS NOT NULL AND anonymized_at IS NULL', [$subject->id]) !== false;
+                return $subject->context === 'app' && $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NOT NULL AND anonymized_at IS NULL', [$subject->id, true], [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN]) !== false;
             }
             public function lockActive(TokenSubject $subject): bool {
                 if (!$this->db->isTransactionActive()) throw new \LogicException('Missing owner transaction.');
-                $this->db->executeStatement('UPDATE symsvel_users SET id = id WHERE id = ?', [$subject->id]);
-                return $this->isActive($subject);
+                if ($subject->context !== 'app') return false;
+                if ($this->db->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\SQLitePlatform) {
+                    $this->db->executeStatement('UPDATE symsvel_users SET id = id WHERE id = ?', [$subject->id]);
+                    return $this->isActive($subject);
+                }
+                return $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NOT NULL AND anonymized_at IS NULL FOR UPDATE',
+                    [$subject->id, true], [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN]) !== false;
             }
         };
         $this->identities = new GoogleIdentityStore($this->db);
         $this->resolver = new GoogleAccountResolver($this->db, $this->identities, $this->users, $this->mailboxes, $status);
         $this->now = new \DateTimeImmutable('2026-11-29T09:40:00Z');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->database?->close();
     }
 
     private function identity(string $sub, string $email): GoogleIdentity
@@ -148,9 +155,9 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
         self::assertSame('first@gmail.com', $this->db->fetchOne('SELECT email FROM symsvel_users WHERE id = ?', [$subject->id]));
         self::assertNotSame('A', $this->db->fetchOne('SELECT subject_hash FROM symsvel_google_login_identities'));
-        $this->db->update('symsvel_users', ['enabled' => 0], ['id' => $subject->id]);
+        $this->db->update('symsvel_users', ['enabled' => false], ['id' => $subject->id], ['enabled' => \Doctrine\DBAL\ParameterType::BOOLEAN]);
         self::assertNull($this->login($identity));
-        $this->db->update('symsvel_users', ['enabled' => 1, 'anonymized_at' => '2026-11-29'], ['id' => $subject->id]);
+        $this->db->update('symsvel_users', ['enabled' => true, 'anonymized_at' => '2026-11-29 00:00:00'], ['id' => $subject->id], ['enabled' => \Doctrine\DBAL\ParameterType::BOOLEAN]);
         self::assertNull($this->login($identity));
     }
 
@@ -330,7 +337,7 @@ final class GoogleAccountResolverTest extends TestCase
         $status = new class($this->db) implements \SymSvel\Module\Auth\Identity\PrincipalStatus {
             public function __construct(private Connection $db) {}
             public function isActive(TokenSubject $subject): bool {
-                return $subject->context === 'app' && $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = 1 AND email_verified_at IS NOT NULL AND anonymized_at IS NULL', [$subject->id]) !== false;
+                return $subject->context === 'app' && $this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NOT NULL AND anonymized_at IS NULL', [$subject->id, true], [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN]) !== false;
             }
         };
         $attempts = new GoogleAttemptStore($this->db, str_repeat('s', 32));

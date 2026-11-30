@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\GoogleLogin\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
+use SymSvel\Module\GoogleLogin\Tests\Support\IsolatedDatabase;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Exception\AbortMigration;
 use DoctrineMigrations\Version20261130100001;
@@ -17,6 +17,7 @@ use SymSvel\Tooling\Module\ModuleMigrationCompiler;
 final class GoogleRemovalGuardTest extends TestCase
 {
     private Connection $db;
+    private ?IsolatedDatabase $database = null;
 
     public static function setUpBeforeClass(): void
     {
@@ -39,14 +40,15 @@ final class GoogleRemovalGuardTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->database = IsolatedDatabase::open();
+        $this->db = $this->database->connection;
         $this->db->executeStatement('CREATE TABLE symsvel_google_login_identities (user_id INTEGER PRIMARY KEY, subject_hash VARCHAR(64) NOT NULL)');
         $this->db->executeStatement('CREATE TABLE symsvel_settings (setting_key VARCHAR(190) PRIMARY KEY, value TEXT NULL)');
     }
 
     protected function tearDown(): void
     {
-        $this->db->close();
+        $this->database?->close();
     }
 
     private function migration(): Version20261130100001

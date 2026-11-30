@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace SymSvel\Module\GoogleLogin\Tests\Integration;
 
-use Doctrine\DBAL\DriverManager;
+use SymSvel\Module\GoogleLogin\Tests\Support\IsolatedDatabase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
@@ -14,18 +14,25 @@ use DoctrineMigrations\Version20261129103901;
 final class GoogleAttemptStoreTest extends TestCase
 {
     private Connection $db;
+    private ?IsolatedDatabase $database = null;
     private GoogleAttemptStore $store;
     private \DateTimeImmutable $now;
 
     protected function setUp(): void
     {
-        $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->database = IsolatedDatabase::open();
+        $this->db = $this->database->connection;
         require_once dirname(__DIR__, 3).'/Migration/Version20261129103901.php';
         $schema = new Schema();
         (new Version20261129103901($this->db, new \Psr\Log\NullLogger()))->up($schema);
         foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) $this->db->executeStatement($sql);
         $this->store = new GoogleAttemptStore($this->db, str_repeat('s', 32));
         $this->now = new \DateTimeImmutable('2026-11-29T09:39:00Z');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->database?->close();
     }
 
     public function testBindingQuotaAndIrreversibleConsumption(): void

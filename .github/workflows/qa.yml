@@ -26,6 +26,56 @@ jobs:
       - run: find back/src back/tests Migration -name '*.php' -print0 | xargs -0 -r -n 1 php -l
       - run: composer qa
 
+
+  database-integration:
+    name: Database integration (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: postgresql
+            image: postgres:16
+            port: '5432:5432'
+            health: pg_isready -U postgres
+          - engine: mysql
+            image: mysql:8.4
+            port: '3306:3306'
+            health: mysqladmin ping -h 127.0.0.1 -uroot -psymsvel-ci-fixture-only
+          - engine: mariadb
+            image: mariadb:11.4
+            port: '3306:3306'
+            health: mariadb-admin ping -h 127.0.0.1 -uroot -psymsvel-ci-fixture-only
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          POSTGRES_PASSWORD: symsvel-ci-fixture-only
+          MYSQL_ROOT_PASSWORD: symsvel-ci-fixture-only
+          MYSQL_ROOT_HOST: '%'
+          MARIADB_ROOT_PASSWORD: symsvel-ci-fixture-only
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - ${{ matrix.port }}
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl
+      - run: composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev' 'symsvel-framework/module-settings:dev-feat/persisted-setting-revisions as dev-dev' 'symsvel-framework/module-users:dev-feat/app-credential-confirmation as dev-dev'
+      - run: composer install --no-interaction --prefer-dist
+      - name: Run the native account, authorization and removal scenarios
+        env:
+          SYMSVEL_GOOGLE_TEST_DB: ${{ matrix.engine }}
+        run: php vendor/bin/phpunit -c back/phpunit.xml.dist --filter 'Google(AccountResolver|AttemptStore|RemovalGuard)Test' --fail-on-skipped
+
   app-integration:
     runs-on: ubuntu-24.04
     steps:
