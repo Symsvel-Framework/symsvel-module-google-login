@@ -1,5 +1,6 @@
 <script lang="ts">
   import googleMark from './google-mark.png';
+  import fontLicenseUrl from './google-sans-OFL.txt?url';
 
   let { label, disabled = false, onclick }: {
     label: string;
@@ -8,12 +9,19 @@
   } = $props();
 </script>
 
-<button class="google-brand" type="button" {disabled} {onclick}>
+<button class="google-brand" type="button" data-font-license={fontLicenseUrl} {disabled} {onclick}>
   <img src={googleMark} alt="" width="20" height="20" />
   <span>{label}</span>
 </button>
 
 <style>
+  @font-face {
+    font-family: 'SymSvel Google Sans';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('./google-sans-latin-500-normal.woff2') format('woff2');
+  }
   .google-brand {
     display: flex;
     align-items: center;
@@ -27,7 +35,7 @@
     border-radius: 4px;
     background: #fff;
     color: #1f1f1f;
-    font-family: 'Google Sans', Arial, sans-serif;
+    font-family: 'SymSvel Google Sans', Arial, sans-serif;
     font-size: 14px;
     font-weight: 500;
     line-height: 20px;

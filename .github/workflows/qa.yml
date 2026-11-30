@@ -108,7 +108,7 @@ jobs:
       - name: Assemble Google Login module
         run: |
           mkdir -p assembled-app/src/lib/modules/google-login/routes/google-login/callback assembled-app/src/routes/google-login/callback assembled-app/src/lib/translations/google-login
-          cp app/src/lib/modules/google-login/*.ts app/src/lib/modules/google-login/*.svelte app/src/lib/modules/google-login/*.png assembled-app/src/lib/modules/google-login/
+          cp app/src/lib/modules/google-login/*.ts app/src/lib/modules/google-login/*.svelte app/src/lib/modules/google-login/*.png app/src/lib/modules/google-login/*.woff2 app/src/lib/modules/google-login/*.txt assembled-app/src/lib/modules/google-login/
           cp app/src/lib/translations/*.ts assembled-app/src/lib/translations/google-login/
           cp app/src/routes/google-login/callback/+page.svelte assembled-app/src/lib/modules/google-login/routes/google-login/callback/+page.svelte
           printf '<script lang="ts">\n  import ModulePage from "#lib/modules/google-login/routes/google-login/callback/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/google-login/callback/+page.svelte

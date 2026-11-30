@@ -104,6 +104,22 @@ async function expectLocalGoogleMark(button: Locator) {
   expect(source.startsWith('data:image/png;base64,') || new URL(source).origin === origin).toBe(true);
   await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(button).toHaveCSS('color', 'rgb(31, 31, 31)');
+  await expect(button).toHaveCSS('font-family', '"SymSvel Google Sans", Arial, sans-serif');
+  await expect(button).toHaveCSS('font-weight', '500');
+  await expect(button).toHaveCSS('font-size', '14px');
+  await expect(button).toHaveCSS('line-height', '20px');
+  const fontLoaded = await button.evaluate(async element => {
+    const faces = await document.fonts.load('500 14px "SymSvel Google Sans"', element.textContent ?? 'Google');
+    return faces.some(face => face.status === 'loaded' && face.family.replaceAll('"', '').replaceAll("'", '') === 'SymSvel Google Sans');
+  });
+  expect(fontLoaded).toBe(true);
+  const license = await button.getAttribute('data-font-license');
+  expect(license).not.toBeNull();
+  const licenseUrl = new URL(license!, origin);
+  expect(licenseUrl.origin).toBe(origin);
+  const response = await button.page().request.get(licenseUrl.href);
+  expect(response.ok()).toBe(true);
+  expect(await response.text()).toContain('SIL OPEN FONT LICENSE Version 1.1');
 }
 
 async function openSecurity(page: Page) {
