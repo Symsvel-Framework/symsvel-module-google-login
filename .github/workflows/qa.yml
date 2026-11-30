@@ -98,8 +98,17 @@ jobs:
           cp app/tests/google-login-tracking.e2e.ts assembled-app/e2e/google-login-tracking.e2e.ts
           printf '<h1>Public tracking fixture</h1>\n' > assembled-app/src/routes/tracking-public/+page.svelte
           # Only the synthetic fixture route becomes public, never the production routes.
-          sed -i "s/return \['\/'/return ['\/tracking-public', '\/'/" assembled-app/src/lib/app/public-routes.ts
-          grep -q tracking-public assembled-app/src/lib/app/public-routes.ts
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'assembled-app/src/lib/app/public-routes.ts';
+          const source = readFileSync(path, 'utf8');
+          const marker = /export\s+function\s+isPublicAppRoute\s*\(\s*path\s*:\s*string\s*\)\s*:\s*boolean\s*\{/g;
+          if ([...source.matchAll(marker)].length !== 1 || source.includes('/tracking-public')) {
+            throw new Error('Unexpected App public route classifier; refusing to patch fixture');
+          }
+          const patched = source.replace(marker, match => match + "\n  if (path === '/tracking-public') return true;");
+          writeFileSync(path, patched);
+          NODE
       - name: Verify callback isolation with optional modules assembled
         working-directory: assembled-app
         env:
