@@ -53,7 +53,7 @@ function checkResponse(\App\Kernel $kernel, string $path, string $origin, string
 try {
     $kernel->boot();
     $db = $kernel->getContainer()->get('doctrine')->getConnection();
-    $receipts = (new ModuleMigrationRegistry())->read($root);
+    $receipts = (new ModuleMigrationRegistry())->read(dirname($root));
     foreach (['20261129103901', '20261129104001', '20261129112001', '20261130100001'] as $version) {
         requireCondition(isset($receipts['google-login/Version'.$version.'.php']), 'Missing native Google migration receipt '.$version);
     }

@@ -6,7 +6,7 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 
 | Dépôt | Commit qualifié | QA |
 |---|---|---|
-| Google Login | 980e7d12d23ba122c42b3032434705e8c40b39da | 46405336472 (6/6) |
+| Google Login | cc5d2c3388f2c769537f9e0b74125785778a10c6 | 46406391618 (6/6) |
 | Auth | 4470541a092508162e12ee525d4226599306525e | 46395747581 |
 | Settings | dae55b15855fd8cc63b802d58348eb0f3ef9cb8a | 46255400781 |
 | TwoFactor | 21a53b0fbf192651b8d3ba22b5439861626ef998 | 46257625012 |
@@ -68,3 +68,5 @@ Correctif 6C.1 bis / Composer authentication: les jobs PHP utilisent le token é
 Lot 6C.2 / Native migrated HTTP: la CI ajoute les migrations et Settings natifs dans le Back jetable, avec neuf requêtes kernel sans appel Google réel. Validation CI du nouveau lot requise. The test does not replace real Setup Wizard, OAuth or CLI CT.
 
 Lot 6C.3 / Native App distribution: la fixture ajoute la distribution réelle des ressources App et des dictionnaires via Tooling, le contrôle des empreintes et de l'idempotence, puis le build statique. Native App distribution and build qualification do not replace full CLI or real OAuth CT.
+
+Lot 6D.1 / Composer transaction refusal: les deux refus de retrait sont exercés par le runner natif avec checkpoint SQL et snapshots du workspace installé. Successful removal and full CLI/Flex CT remain separate.
