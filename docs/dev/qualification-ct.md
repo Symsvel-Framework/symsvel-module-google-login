@@ -7,7 +7,7 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 | Dépôt | Commit qualifié | QA |
 |---|---|---|
 | Google Login | 2ea96c39b88cfd4929548858508e1abb61c082d1 | 46394142803 (5/5) |
-| Auth | 373da5d9544cb2910ff8f117fefc0a36a5d32479 | 46257271888 |
+| Auth | 4470541a092508162e12ee525d4226599306525e | 46395747581 |
 | Settings | dae55b15855fd8cc63b802d58348eb0f3ef9cb8a | 46255400781 |
 | TwoFactor | 21a53b0fbf192651b8d3ba22b5439861626ef998 | 46257625012 |
 | App | d7969ca135a8252a3a7ae68cabb311a2801db539 | 46373081025 |

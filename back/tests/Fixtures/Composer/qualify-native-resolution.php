@@ -15,7 +15,7 @@ if ($source === false || $target === false || $source === $target ||
 }
 
 $pins = [
-    'module-auth' => ['dev-feat/external-app-login', '373da5d9544cb2910ff8f117fefc0a36a5d32479'],
+    'module-auth' => ['dev-feat/external-app-login', '4470541a092508162e12ee525d4226599306525e'],
     'module-settings' => ['dev-feat/persisted-setting-revisions', 'dae55b15855fd8cc63b802d58348eb0f3ef9cb8a'],
     'module-two-factor' => ['dev-feat/guarded-external-login', '21a53b0fbf192651b8d3ba22b5439861626ef998'],
     'module-users' => ['dev-feat/app-credential-confirmation', '1e680f63152db63ebe29b1de01b76b4f2eeb9e45'],
