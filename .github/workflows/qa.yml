@@ -76,6 +76,39 @@ jobs:
           SYMSVEL_GOOGLE_TEST_DB: ${{ matrix.engine }}
         run: php vendor/bin/phpunit -c back/phpunit.xml.dist --filter 'Google(AccountResolver|AttemptStore|RemovalGuard)Test' --fail-on-skipped
 
+  native-project-resolution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-back
+          ref: 0455b051b3ac836f680b59f189fd8cefefd6f9d7
+          path: qualification-back
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ctype, iconv, intl, pdo_sqlite, sodium
+          coverage: none
+          tools: composer:v2
+      - name: Resolve the native Back graph with Google Login and Tracking
+        env:
+          SYMSVEL_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export COMPOSER_AUTH="$(php -r 'echo json_encode(["github-oauth" => ["github.com" => getenv("SYMSVEL_READ_TOKEN")]], JSON_THROW_ON_ERROR);')"
+          target="$(mktemp -d)"
+          trap 'rm -rf "$target"' EXIT
+          head="$(git rev-parse HEAD)"
+          php qualification-back/tests/Fixtures/Composer/prepare-native-dev-resolution.php "$target" --prepare all
+          php back/tests/Fixtures/Composer/qualify-native-resolution.php "$target" --prepare "$head"
+          composer --working-dir="$target" update --no-install --no-scripts --no-plugins --no-interaction --no-progress --prefer-dist
+          php back/tests/Fixtures/Composer/qualify-native-resolution.php "$target" --verify "$head"
+          composer --working-dir="$target" audit --locked
+
   app-integration:
     runs-on: ubuntu-24.04
     steps:

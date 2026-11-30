@@ -6,7 +6,7 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 
 | Dépôt | Commit qualifié | QA |
 |---|---|---|
-| Google Login | 7ebf5b8ab2a25fe8dd31b3a7b2853d66d1c757a8 | 46385879355 (5/5) |
+| Google Login | 2ea96c39b88cfd4929548858508e1abb61c082d1 | 46394142803 (5/5) |
 | Auth | 373da5d9544cb2910ff8f117fefc0a36a5d32479 | 46257271888 |
 | Settings | dae55b15855fd8cc63b802d58348eb0f3ef9cb8a | 46255400781 |
 | TwoFactor | 21a53b0fbf192651b8d3ba22b5439861626ef998 | 46257625012 |
@@ -14,6 +14,8 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 | Users | 1e680f63152db63ebe29b1de01b76b4f2eeb9e45 | 46282948196 |
 | GDPR | da9cc767011b2957dd735c21560b46daa04074ea | 46244280662 |
 | Tracking | 341ab184562177697205f68d00f1cefeca92113a | 46372461505 |
+| Back | 0455b051b3ac836f680b59f189fd8cefefd6f9d7 | 46390268076 |
+| Tooling | bb124f16ce23227951e5d8c341b3bc099973a550 | 46374428228 |
 
 Ces SHA décrivent le socle de qualification et non un assemblage publié. Recontrôler les HEAD, les CI et les dépendances résolues avant le CT. Les PR existantes restent isolées. Les références et alias Composer temporaires ne doivent pas parvenir aux packages publiés.
 
@@ -52,3 +54,5 @@ La matrice CI a déjà exécuté les scénarios de services sur SQLite, PostgreS
 ## Clôture
 
 Les résultats restent à renseigner. Ne déclarer le module prêt à publier qu'après correction de tout défaut, documentation finale, CI verte sur les références intégrées, CT mainteneur validés, suppression des alias et références temporaires et autorisation explicite de publication. Les catalogues Recipes/Satis sont sur main et n'ont pas été modifiés pendant ce chantier.
+
+Lot 6A.1 / Native project resolution: le job `native-project-resolution` vérifie le graphe Composer natif et les références résolues sans installation. The solver job does not qualify an installed project or authorize publishing.
