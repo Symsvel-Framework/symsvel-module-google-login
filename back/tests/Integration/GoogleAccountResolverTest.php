@@ -53,6 +53,24 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use SymSvel\Module\Users\Auth\UserPasswordResetIdentity;
 use SymSvel\Module\Users\Service\UserAdministration;
 
+use SymSvel\Module\Auth\Browser\TrustedAppOrigin;
+use SymSvel\Module\Auth\Controller\AppBrowserSessionController;
+use SymSvel\Module\Auth\Identity\ExternalAppLogin;
+use SymSvel\Module\Auth\Identity\ExternalAppProviders;
+use SymSvel\Module\Auth\Identity\PasswordLogin;
+use SymSvel\Module\Auth\Token\RefreshTokenGuard;
+use SymSvel\Module\Auth\Token\TokenLogout;
+use SymSvel\Module\Auth\Token\TokenRotation;
+use SymSvel\Module\GoogleLogin\Controller\GoogleLoginController;
+use SymSvel\Module\TwoFactor\Service\RecoveryCodeService;
+use SymSvel\Module\TwoFactor\Service\SecretCipher;
+use SymSvel\Module\TwoFactor\Service\TotpService;
+use SymSvel\Module\TwoFactor\Service\TwoFactorManager;
+use SymSvel\Module\TwoFactor\Service\TwoFactorSettingDefinitionProvider;
+use SymSvel\Module\Users\Entity\User;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\JsonResponse;
+
 final class GoogleAccountResolverTest extends TestCase
 {
     private Connection $db;
@@ -74,7 +92,7 @@ final class GoogleAccountResolverTest extends TestCase
         $table->addColumn('email', 'string', ['length' => 254]);
         $table->addColumn('password_hash', 'string', ['length' => 255]);
         $table->addColumn('enabled', 'boolean');
-        foreach (['language', 'email_verified_at', 'anonymized_at'] as $column) $table->addColumn($column, 'string', ['notnull' => false]);
+        foreach (['language', 'email_verified_at', 'anonymized_at', 'last_login'] as $column) $table->addColumn($column, 'string', ['notnull' => false]);
         $table->addColumn('created_at', 'string');
         $table->setPrimaryKey(['id']);
         $table->addUniqueIndex(['email']);
@@ -366,5 +384,148 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertNull($access->verify($session, 'app', $later));
         self::assertNotNull($access->verify($otherSession, 'app', $later));
         self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$id]));
+    }
+
+    public function testHttpGoogleLoginWithRealTwoFactorAndRevokedPrimaryGrant(): void
+    {
+        $schema = new Schema();
+        foreach (['20200101000900', '20261129110001'] as $version) {
+            require_once dirname(__DIR__, 3).'/vendor/symsvel-framework/module-two-factor/Migration/Version'.$version.'.php';
+            $class = 'DoctrineMigrations\\Version'.$version;
+            (new $class($this->db, new \Psr\Log\NullLogger()))->up($schema);
+        }
+        foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) $this->db->executeStatement($sql);
+
+        $metadata = ORMSetup::createAttributeMetadataConfiguration(
+            paths: [dirname((new \ReflectionClass(Setting::class))->getFileName()), dirname((new \ReflectionClass(User::class))->getFileName())],
+            isDevMode: true,
+        );
+        $metadata->enableNativeLazyObjects(true);
+        $em = new EntityManager($this->db, $metadata);
+        (new SchemaTool($em))->createSchema([$em->getClassMetadata(Setting::class)]);
+        $doctrine = $this->createMock(ManagerRegistry::class);
+        $doctrine->method('getManagerForClass')->willReturn($em);
+        $registry = new SettingRegistry([]);
+        $registry->registerOwned(new GoogleLoginSettingProvider(), 'google-login', new SettingKeyQualifier());
+        $registry->registerOwned(new TwoFactorSettingDefinitionProvider(), 'two-factor', new SettingKeyQualifier());
+        $manager = new SettingManager($registry, new SettingRepository($doctrine), $em, new SettingSecretCipher('settings-fixture-secret'));
+        foreach (['enabled' => '1', 'client_id' => '123-abc.apps.googleusercontent.com', 'client_secret' => 'fixture-secret', 'registration_enabled' => '1'] as $key => $value) {
+            $manager->set('google-login.'.$key, $value);
+        }
+        $manager->set('two-factor.app_required', '1');
+        $manager->flush();
+
+        $settings = new GoogleLoginSettings($manager, 'prod', 'https://app.example.test');
+        $attempts = new GoogleAttemptStore($this->db, str_repeat('s', 32));
+        $verifier = new class implements GoogleSignatureVerifier {
+            public array $claims = [];
+            public function verify(string $jwt, string $clientId): ?array { return $this->claims; }
+        };
+        $http = new MockHttpClient(static fn () => new MockResponse('{"id_token":"fixture"}'));
+        $owners = new ContextIdentityProvider([new UserIdentityProvider($em)]);
+        $resolver = new GoogleAccountResolver($this->db, $this->identities, $this->users, $this->mailboxes, $owners);
+        $provider = new GoogleExternalProvider($settings, $attempts, new GoogleOidcClient($http, $verifier), $resolver, $this->identities);
+        $providers = new ExternalAppProviders([$provider]);
+        $tokens = new DbalTokenStore($this->db);
+        $factory = new TokenFactory();
+        $issuer = new TokenIssuer($tokens, $factory);
+        $factor = new TwoFactorManager($this->db, $manager, new TotpService(), new SecretCipher('fixture-totp-crypto'),
+            new RecoveryCodeService(), $owners, $issuer, $providers);
+        $login = new PasswordLogin($owners, $issuer, [$factor]);
+        $origin = new TrustedAppOrigin('prod', 'https://app.example.test');
+        $google = new GoogleLoginController($origin, $settings, $attempts);
+        $auth = new AppBrowserSessionController($origin, $login, new TokenRotation($tokens, $factory, new RefreshTokenGuard(), $owners),
+            new TokenLogout($tokens), new ExternalAppLogin($login, $providers));
+
+        $request = static fn (string $path, array $body, string $ip = '127.0.0.1', string $givenOrigin = 'https://app.example.test'): Request =>
+            Request::create('https://api.example.test'.$path, 'POST', [], [], [],
+                ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => $givenOrigin, 'REMOTE_ADDR' => $ip],
+                json_encode($body, JSON_THROW_ON_ERROR));
+        $decode = static fn (JsonResponse $response): array => json_decode((string) $response->getContent(), true, 16, JSON_THROW_ON_ERROR);
+        $proof = str_repeat('p', 43);
+        $startPath = '/apiopen/google-login/start';
+        $externalPath = '/apiopen/auth/browser/external/google';
+        $factorPath = '/apiopen/auth/browser/second-factor';
+        $countTokens = fn (): int => (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_access_tokens');
+        self::assertSame(403, $google->start($request($startPath, ['browser_proof' => $proof], '127.0.0.1', 'https://other.example.test'))->getStatusCode());
+
+        $begin = function (string $ip) use ($google, $auth, $request, $decode, $verifier, $proof, $startPath, $externalPath): array {
+            $started = $google->start($request($startPath, ['browser_proof' => $proof], $ip));
+            self::assertSame(200, $started->getStatusCode());
+            self::assertSame('no-referrer', $started->headers->get('Referrer-Policy'));
+            parse_str((string) parse_url($decode($started)['authorization_url'], PHP_URL_QUERY), $query);
+            $time = time();
+            $verifier->claims = ['iss' => 'https://accounts.google.com', 'aud' => '123-abc.apps.googleusercontent.com',
+                'nonce' => $query['nonce'], 'sub' => 'real-factor-fixture', 'iat' => $time - 1, 'exp' => $time + 3600,
+                'email' => 'real-factor@gmail.com', 'email_verified' => true];
+            $body = ['code' => 'fixture-code', 'state' => $query['state'], 'browser_proof' => $proof];
+            $challenge = $auth->external($request($externalPath, $body, $ip), 'google');
+            self::assertSame(202, $challenge->getStatusCode());
+            $data = $decode($challenge);
+            self::assertTrue($data['second_factor_required']);
+            self::assertArrayNotHasKey('access_token', $data);
+            self::assertArrayNotHasKey('refresh_token', $data);
+            self::assertSame(401, $auth->external($request($externalPath, $body, $ip), 'google')->getStatusCode());
+            return $data;
+        };
+
+        $first = $begin('127.0.0.1');
+        self::assertTrue($first['enrollment_required']);
+        self::assertSame(0, $countTokens());
+        $manager->set('google-login.enabled', '0');
+        $manager->flush();
+        $manager->set('google-login.enabled', '1');
+        $manager->flush();
+        $code = self::fixtureTotp($first['totp_secret'], time());
+        self::assertSame(401, $auth->secondFactor($request($factorPath, ['challenge' => $first['challenge'], 'code' => $code]))->getStatusCode());
+        self::assertSame(0, $countTokens());
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT enabled FROM symsvel_2fa_accounts'));
+
+        $next = $begin('127.0.0.2');
+        self::assertTrue($next['enrollment_required']);
+        self::assertSame(0, $countTokens());
+        $body = ['challenge' => $next['challenge'], 'code' => self::fixtureTotp($next['totp_secret'], time())];
+        $completed = $auth->secondFactor($request($factorPath, $body));
+        self::assertSame(200, $completed->getStatusCode());
+        $session = $decode($completed);
+        self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/D', $session['access_token']);
+        self::assertArrayNotHasKey('refresh_token', $session);
+        self::assertCount(8, $session['recovery_codes']);
+        $cookies = $completed->headers->getCookies();
+        self::assertCount(1, $cookies);
+        self::assertSame('__Host-symsvel-app-refresh', $cookies[0]->getName());
+        self::assertTrue($cookies[0]->isHttpOnly());
+        self::assertTrue($cookies[0]->isSecure());
+        self::assertSame('strict', $cookies[0]->getSameSite());
+        self::assertSame(1, $countTokens());
+        self::assertSame(401, $auth->secondFactor($request($factorPath, $body))->getStatusCode());
+
+        $third = $begin('127.0.0.3');
+        self::assertFalse($third['enrollment_required']);
+        $recovery = $session['recovery_codes'][0];
+        self::assertSame(200, $auth->secondFactor($request($factorPath, ['challenge' => $third['challenge'], 'code' => $recovery]))->getStatusCode());
+        $fourth = $begin('127.0.0.4');
+        self::assertSame(401, $auth->secondFactor($request($factorPath, ['challenge' => $fourth['challenge'], 'code' => $recovery]))->getStatusCode());
+        self::assertSame(2, $countTokens());
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
+        self::assertSame(4, $http->getRequestsCount());
+    }
+
+    /** Independent RFC 6238 fixture, never used by production code. */
+    private static function fixtureTotp(string $secret, int $time): string
+    {
+        $bits = '';
+        foreach (str_split($secret) as $char) {
+            $bits .= str_pad(decbin((int) strpos('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', $char)), 5, '0', STR_PAD_LEFT);
+        }
+        $key = '';
+        foreach (str_split($bits, 8) as $chunk) {
+            if (strlen($chunk) === 8) $key .= chr(bindec($chunk));
+        }
+        $counter = intdiv($time, 30);
+        $hash = hash_hmac('sha1', pack('N2', ($counter >> 32) & 0xFFFFFFFF, $counter & 0xFFFFFFFF), $key, true);
+        $offset = ord($hash[19]) & 0x0F;
+        $binary = unpack('Nvalue', substr($hash, $offset, 4))['value'] & 0x7FFFFFFF;
+        return str_pad((string) ($binary % 1000000), 6, '0', STR_PAD_LEFT);
     }
 }
