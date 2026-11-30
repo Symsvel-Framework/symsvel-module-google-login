@@ -21,7 +21,7 @@ $pins = [
     'module-users' => ['dev-feat/app-credential-confirmation', '1e680f63152db63ebe29b1de01b76b4f2eeb9e45'],
     'module-gdpr' => ['dev-dev', 'da9cc767011b2957dd735c21560b46daa04074ea'],
     'module-tracking' => ['dev-feat/exclude-oauth-callback', '341ab184562177697205f68d00f1cefeca92113a'],
-    'tooling' => ['dev-dev', 'bb124f16ce23227951e5d8c341b3bc099973a550'],
+    'tooling' => ['dev-dev', '0a6076c446c57d6e4313791695239c0e75f0e4f3'],
 ];
 $manifest = json_decode((string) file_get_contents($target.'/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 $google = 'symsvel-framework/module-google-login';
@@ -47,7 +47,7 @@ if ($mode === '--prepare') {
     array_unshift($manifest['repositories'], [
         'type' => 'path',
         'url' => $source,
-        'options' => ['symlink' => false, 'versions' => [$google => 'dev-dev']],
+        'options' => ['symlink' => true, 'versions' => [$google => 'dev-dev']],
     ]);
     $manifest['repositories'][] = [
         'type' => 'vcs',

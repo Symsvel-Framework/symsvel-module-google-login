@@ -105,11 +105,17 @@ jobs:
           target="$(mktemp -d)"
           trap 'rm -rf "$target"' EXIT
           head="$(git rev-parse HEAD)"
+          git -C qualification-back archive HEAD | tar -x -C "$target"
+          rm "$target/composer.lock"
           php qualification-back/tests/Fixtures/Composer/prepare-native-dev-resolution.php "$target" --prepare all
           php back/tests/Fixtures/Composer/qualify-native-resolution.php "$target" --prepare "$head"
           composer --working-dir="$target" update --no-install --no-scripts --no-plugins --no-interaction --no-progress --prefer-dist
           php back/tests/Fixtures/Composer/qualify-native-resolution.php "$target" --verify "$head"
           composer --working-dir="$target" audit --locked
+          composer --working-dir="$target" install --no-scripts --no-plugins --no-interaction --no-progress --prefer-dist
+          test -L "$target/vendor/symsvel-framework/module-google-login"
+          php "$target/scripts/symsvel-module-precache.php"
+          php back/tests/Fixtures/Composer/qualify-native-kernel.php "$target"
 
   app-integration:
     runs-on: ubuntu-24.04
