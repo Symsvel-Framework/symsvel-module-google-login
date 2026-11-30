@@ -100,7 +100,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-back
-          ref: 0455b051b3ac836f680b59f189fd8cefefd6f9d7
+          ref: 185c4373f102fa707443b160aced84d9b2103251
           path: qualification-back
       - uses: actions/checkout@v4
         with:

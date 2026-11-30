@@ -14,7 +14,7 @@ Cette fiche prépare les crash-tests du mainteneur. Elle ne constitue pas une au
 | Users | 1e680f63152db63ebe29b1de01b76b4f2eeb9e45 | 46282948196 |
 | GDPR | da9cc767011b2957dd735c21560b46daa04074ea | 46244280662 |
 | Tracking | 341ab184562177697205f68d00f1cefeca92113a | 46372461505 |
-| Back | 0455b051b3ac836f680b59f189fd8cefefd6f9d7 | 46390268076 |
+| Back | 185c4373f102fa707443b160aced84d9b2103251 | 46410605913 (4 jobs passed, Windows skipped on PR) |
 | Tooling | 0a6076c446c57d6e4313791695239c0e75f0e4f3 | 46402324683 |
 
 Ces SHA décrivent le socle de qualification et non un assemblage publié. Recontrôler les HEAD, les CI et les dépendances résolues avant le CT. Les PR existantes restent isolées. Les références et alias Composer temporaires ne doivent pas parvenir aux packages publiés.
@@ -72,3 +72,5 @@ Lot 6C.3 / Native App distribution: la fixture ajoute la distribution réelle de
 Lot 6D.1 / Composer transaction refusal: les deux refus de retrait sont exercés par le runner natif avec checkpoint SQL et snapshots du workspace installé. Successful removal and full CLI/Flex CT remain separate.
 
 Lot 6D.2 / Successful removal: qualification de la vraie transaction Composer après retrait de l'association de fixture, avec bundle map et auto-scripts adaptés au Back jetable sans Flex. Vérification du nettoyage et du build restant. Real unlink, reinstall and published CLI/Flex CT remain separate.
+
+Correctif 6D.2 / Precache regression: la PR Back #54 invalide le cache Symfony généré avant boot, après rafraîchissement des inventaires. Référence isolée, QA Back verte (71 tests, 328 assertions ; Windows hors PR). Requalifier le retrait Google avec `APP_DEBUG=0`, sans nettoyage artificiel de cache dans la fixture. The full Google removal must pass on the pinned Back fix; Windows installation and actual CLI/Flex CT remain separate.
