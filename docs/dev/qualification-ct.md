@@ -76,3 +76,5 @@ Lot 6D.2 / Successful removal: qualification de la vraie transaction Composer ap
 Correctif 6D.2 / Precache regression: la PR Back #54 invalide le cache Symfony généré avant boot, après rafraîchissement des inventaires. Référence isolée, QA Back verte (71 tests, 328 assertions ; Windows hors PR). Requalifier le retrait Google avec `APP_DEBUG=0`, sans nettoyage artificiel de cache dans la fixture. The full Google removal must pass on the pinned Back fix; Windows installation and actual CLI/Flex CT remain separate.
 
 Lot 6D.3 / Native reinstall: le même workspace après retrait est réinstallé via le runner Composer, avec les contrôles de migrations, données, paramètres, traductions, HTTP et build. Live OAuth and published CLI/Flex CT remain mandatory.
+
+Correctif 6D.3 / Repository priority: le dépôt VCS officiel nommé est préconfiguré derrière le path de qualification ; le test vérifie l'ordre avant require et conserve les contrôles du SHA, du symlink et des données après réinstallation. No change to native Tooling repository policy.

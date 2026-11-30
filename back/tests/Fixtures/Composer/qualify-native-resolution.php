@@ -56,6 +56,12 @@ if ($mode === '--prepare') {
         'type' => 'vcs',
         'url' => 'https://github.com/Symsvel-Framework/symsvel-module-tracking.git',
     ];
+    // Predeclare the exact official dev fallback expected by Tooling.
+    // Adding it later via composer config would prepend it before our path.
+    $manifest['repositories']['module-google-login-dev'] = [
+        'type' => 'vcs',
+        'url' => 'https://github.com/Symsvel-Framework/symsvel-module-google-login.git',
+    ];
     file_put_contents($target.'/composer.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
     exit(0);
 }

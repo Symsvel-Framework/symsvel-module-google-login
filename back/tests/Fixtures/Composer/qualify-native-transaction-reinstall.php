@@ -38,6 +38,13 @@ $paths = array_values(array_filter($manifest['repositories'], static fn (array $
     ($repo['options']['symlink'] ?? null) === true
 ));
 verify(count($paths) === 1, 'Original isolated path repository missing.');
+$repositories = $manifest['repositories'];
+verify(reset($repositories) === $paths[0], 'The isolated Google path must have first priority.');
+verify(($repositories['module-google-login-dev'] ?? null) === [
+    'type' => 'vcs',
+    'url' => 'https://github.com/Symsvel-Framework/symsvel-module-google-login.git',
+], 'The exact native dev fallback must already be registered.');
+
 
 $registry = new ModuleMigrationRegistry();
 $before = $registry->read($workspace);
@@ -55,8 +62,8 @@ try {
     $db->close();
 }
 
-// The fixture uses the dev channel; the original canonical path repository
-// remains first. The runner registers the ordinary official dev VCS fallback.
+// The native dev fallback is already registered after the canonical path.
+// Tooling validates the existing entry rather than prepending a new VCS repository.
 ProjectChannel::write($root, ProjectChannel::DEV);
 (new ComposerTransactionRunner())->run($root, ['require', $package.':dev-dev', '--no-interaction'], static function (string $message): void {
     echo $message;
