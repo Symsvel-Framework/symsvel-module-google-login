@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test.use({ locale: 'en-US' });
 const origin = 'http://localhost:4173';
@@ -91,6 +91,21 @@ async function fixture(page: Page, initial: { enabled: boolean; linked: boolean 
   return { disable: () => { enabled = false; }, counts: () => ({ externalCalls, completeCalls, unlinkCalls, logoutCalls }) };
 }
 
+async function expectLocalGoogleMark(button: Locator) {
+  await expect(button).toBeVisible();
+  const mark = button.locator('img');
+  await expect(mark).toHaveAttribute('alt', '');
+  await expect(mark).toHaveCSS('width', '20px');
+  await expect(mark).toHaveCSS('height', '20px');
+  await expect.poll(() => mark.evaluate((image: HTMLImageElement) =>
+    image.complete && image.naturalWidth === 40 && image.naturalHeight === 40
+  )).toBe(true);
+  const source = await mark.evaluate((image: HTMLImageElement) => image.currentSrc);
+  expect(source.startsWith('data:image/png;base64,') || new URL(source).origin === origin).toBe(true);
+  await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(button).toHaveCSS('color', 'rgb(31, 31, 31)');
+}
+
 async function openSecurity(page: Page) {
   await page.getByRole('link', { name: 'My profile' }).click();
   await page.getByRole('link', { name: 'Security' }).click();
@@ -99,8 +114,16 @@ async function openSecurity(page: Page) {
 
 test('Google login consumes the callback once and uses the native App session', async ({ page }) => {
   const mock = await fixture(page, { enabled: true, linked: false });
+  const googleRequests: string[] = [];
+  page.on('request', request => {
+    const host = new URL(request.url()).hostname;
+    if (/(^|\.)(google\.com|googleapis\.com|gstatic\.com)$/.test(host)) googleRequests.push(request.url());
+  });
   await page.goto(origin + '/login');
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  const button = page.getByRole('button', { name: 'Continue with Google' });
+  await expectLocalGoogleMark(button);
+  expect(googleRequests).toEqual([]);
+  await button.click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator('[data-app-shell]')).toBeVisible();
   expect(mock.counts().externalCalls).toBe(1);
@@ -120,7 +143,9 @@ test('profile links after local confirmation and unlinks even with Google disabl
   await expect(page).toHaveURL(/\/dashboard$/);
   await openSecurity(page);
   const panel = page.locator('[data-profile-security-provider]');
-  await panel.getByRole('button', { name: 'Link Google account' }).click();
+  const linkButton = panel.getByRole('button', { name: 'Link Google account' });
+  await expectLocalGoogleMark(linkButton);
+  await linkButton.click();
   await expect(page.getByRole('heading', { name: 'Confirm your account' })).toBeVisible();
   await expect(page).toHaveURL(origin + '/google-login/callback');
   expect(mock.counts().completeCalls).toBe(0);

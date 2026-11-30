@@ -4,6 +4,7 @@
   import { uiLanguage } from '#lib/api/locales.js';
   import { browserProof, prepareRedirect } from './flow';
   import { googleLabels } from './labels';
+  import GoogleActionButton from './GoogleActionButton.svelte';
 
   let { disabled, onBusyChange }: { disabled: boolean; onBusyChange: (value: boolean) => void } = $props();
   let enabled = $state(false);
@@ -36,7 +37,7 @@
 
 {#if enabled}
   <div class="form google-login">
-    <button type="button" disabled={disabled || busy} onclick={start}>{busy ? t.connecting : t.continue}</button>
+    <GoogleActionButton disabled={disabled || busy} onclick={start} label={busy ? t.connecting : t.continue} />
     {#if error}<p class="alert" role="alert">{t.failed}</p>{/if}
   </div>
 {/if}

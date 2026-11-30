@@ -13,3 +13,5 @@ Le serveur statique App doit envoyer `Referrer-Policy: no-referrer` dès la rép
 ## Désinstallation (qualification en cours)
 
 Prévenir les utilisateurs, leur permettre de définir un mot de passe et de dissocier Google depuis leur profil. Lorsque toutes les associations ont disparu, désactiver Google Login dans Settings. Arrêter les écritures API/BO et workers pour la maintenance, puis utiliser uniquement la commande native de retrait SymSvel. Le garde de migration bloque le retrait si une association subsiste, même sur un compte désactivé, ou si Google Login est encore activé. Ne pas contourner le garde par Composer direct, modification des tables ou migration manuelle. Le retrait réel doit être validé au CT avant mise en production.
+
+Le bouton utilise un logo Google issu des ressources officielles embarquées dans le build App. Aucun SDK Google ni appel à une police distante au chargement. Vérifier le rendu et la police Google Sans sur les postes de qualification avant publication.

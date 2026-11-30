@@ -5,6 +5,7 @@
   import { appApi, logoutApp } from '#lib/api/session.js';
   import { browserProof, prepareRedirect } from './flow';
   import { googleLabels } from './labels';
+  import GoogleActionButton from './GoogleActionButton.svelte';
   import { readProfileStatus, profileActions, confirmedUnlink, type ProfileStatus } from './profile';
   let { language }: { language: string } = $props();
   const t = $derived(googleLabels(language));
@@ -70,7 +71,7 @@
   {#if !status.enabled}<p>{t.disabled}</p>{/if}
   {#if error}<p class="alert" role="alert">{confirming ? t.unlinkFailed : t.failed}</p>{/if}
   {#if actions.link}
-    <div class="form"><button type="button" disabled={busy} onclick={link}>{busy ? t.connecting : t.link}</button></div>
+    <div class="form"><GoogleActionButton disabled={busy} onclick={link} label={busy ? t.connecting : t.link} /></div>
   {:else if actions.unlink}
     {#if confirming}
       <form class="form" onsubmit={unlink}>
