@@ -5,7 +5,15 @@
     "license": "MIT",
     "require": {
         "php": ">=8.4",
-        "symfony/framework-bundle": "^8.1"
+        "symfony/framework-bundle": "^8.1",
+        "google/auth": "^1.55",
+        "symfony/http-client": "^8.1",
+        "doctrine/dbal": "^4.0",
+        "doctrine/migrations": "^3.9",
+        "symsvel-framework/module-settings": "dev-dev",
+        "symfony/cache": "^8.1",
+        "symsvel-framework/module-auth": "dev-dev",
+        "symsvel-framework/module-users": "dev-dev"
     },
     "autoload": {
         "psr-4": {
@@ -18,7 +26,10 @@
         }
     },
     "require-dev": {
-        "phpunit/phpunit": "^13.4"
+        "phpunit/phpunit": "^13.4",
+        "symsvel-framework/module-two-factor": "dev-dev",
+        "symsvel-framework/module-gdpr": "dev-dev",
+        "symsvel-framework/tooling": "dev-dev"
     },
     "scripts": {
         "test": "phpunit -c back/phpunit.xml.dist",
@@ -31,7 +42,47 @@
             "manifest": "module.json"
         },
         "branch-alias": {
-            "dev-main": "1.0.x-dev"
+            "dev-main": "1.0.x-dev",
+            "dev-dev": "1.0.x-dev",
+            "dev-feat/initial-architecture": "1.0.x-dev"
         }
-    }
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-settings.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-acls.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-auth.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-users.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-mails.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-languages.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-two-factor.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-gdpr.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-tooling.git"
+        }
+    ]
 }

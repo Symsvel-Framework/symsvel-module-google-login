@@ -1,15 +1,24 @@
 {
     "schema": 1,
     "name": "GoogleLogin",
-    "dependencies": {},
-    "tables": [],
+    "dependencies": {
+        "settings": "*",
+        "auth": "*",
+        "users": "*"
+    },
+    "tables": [
+        "symsvel_google_login_attempts",
+        "symsvel_google_login_identities"
+    ],
     "components": {
         "back": "back",
+        "bo": "bo",
         "app": "app"
     },
     "documentation": {
         "dev": "docs/dev",
-        "user": "docs/user"
+        "user": "docs/user",
+        "admin": "docs/admin"
     },
     "extensions": []
 }
