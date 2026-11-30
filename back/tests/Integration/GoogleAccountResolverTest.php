@@ -386,7 +386,7 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$id]));
     }
 
-    public function testHttpGoogleLoginWithRealTwoFactorAndRevokedPrimaryGrant(): void
+    private function realTwoFactorServices(): array
     {
         $schema = new Schema();
         foreach (['20200101000900', '20261129110001'] as $version) {
@@ -436,6 +436,13 @@ final class GoogleAccountResolverTest extends TestCase
         $google = new GoogleLoginController($origin, $settings, $attempts);
         $auth = new AppBrowserSessionController($origin, $login, new TokenRotation($tokens, $factory, new RefreshTokenGuard(), $owners),
             new TokenLogout($tokens), new ExternalAppLogin($login, $providers));
+
+        return compact('manager', 'settings', 'attempts', 'verifier', 'http', 'owners', 'resolver', 'tokens', 'factory', 'issuer', 'factor', 'login', 'origin', 'google', 'auth');
+    }
+
+    public function testHttpGoogleLoginWithRealTwoFactorAndRevokedPrimaryGrant(): void
+    {
+        ['manager' => $manager, 'verifier' => $verifier, 'http' => $http, 'google' => $google, 'auth' => $auth] = $this->realTwoFactorServices();
 
         $request = static fn (string $path, array $body, string $ip = '127.0.0.1', string $givenOrigin = 'https://app.example.test'): Request =>
             Request::create('https://api.example.test'.$path, 'POST', [], [], [],
@@ -509,6 +516,90 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertSame(2, $countTokens());
         self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
         self::assertSame(4, $http->getRequestsCount());
+    }
+
+    public function testProfileAssociationWithRealFactorAndRevocationOfNativeSessions(): void
+    {
+        ['manager' => $manager, 'settings' => $settings, 'attempts' => $attempts, 'verifier' => $verifier,
+            'http' => $http, 'owners' => $owners, 'resolver' => $resolver, 'tokens' => $tokens,
+            'factory' => $factory, 'issuer' => $issuer, 'factor' => $factor, 'login' => $login] = $this->realTwoFactorServices();
+        $password = 'local-fixture-password';
+        $id = $this->users->create('local-factor@gmail.com', $password, $this->now);
+        $subject = new TokenSubject('app', $id);
+        self::assertTrue($this->mailboxes->confirmEmail($subject, hash('sha256', 'local-factor@gmail.com'), $this->now));
+        $challenge = $login->login('app', 'local-factor@gmail.com', $password, $this->now);
+        self::assertInstanceOf(SecondFactorChallenge::class, $challenge);
+        self::assertTrue($challenge->enrollmentRequired);
+        $enrolled = $login->completeSecondFactor('app', $challenge->challenge,
+            self::fixtureTotp((string) $challenge->totpSecret, $this->now->getTimestamp()), $this->now);
+        self::assertNotNull($enrolled);
+        $session = $enrolled->tokens->access->raw;
+        $refresh = $enrolled->tokens->refresh->raw;
+        $recovery = $enrolled->recoveryCodes;
+        self::assertCount(8, $recovery);
+        $anotherSession = $issuer->issue($subject, $this->now);
+        $other = $this->login($this->identity('other-factor', 'other-factor@gmail.com'));
+        self::assertNotNull($other);
+        $otherSession = $issuer->issue($other, $this->now);
+        $access = new AccessTokenVerifier($tokens);
+        $confirmation = new AppCredentialConfirmation($access, $tokens, $owners,
+            new PasswordResetLimiter($this->db, str_repeat('k', 32)), [$factor]);
+        $profile = new GoogleProfile(new AuthenticatedTokenResolver($access, $owners), $confirmation, $tokens, $settings,
+            $attempts, new GoogleOidcClient($http, $verifier), $resolver, $this->identities, new GoogleSecurityContributor($this->db));
+        $proof = str_repeat('p', 43);
+        $ip = '127.0.0.1';
+        $start = function (\DateTimeImmutable $at) use ($profile, $session, $proof, $ip, $verifier): string {
+            $url = $profile->start($session, $proof, $ip, $at);
+            self::assertNotNull($url);
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $verifier->claims = ['iss' => 'https://accounts.google.com', 'aud' => '123-abc.apps.googleusercontent.com',
+                'nonce' => $query['nonce'], 'sub' => 'local-linked-fixture', 'iat' => $at->getTimestamp(),
+                'exp' => $at->getTimestamp() + 3600, 'email' => 'unrelated@example.test', 'email_verified' => true];
+            return $query['state'];
+        };
+
+        $at = $this->now->modify('+30 seconds');
+        // The enrolled factor remains mandatory even when the global policy is disabled.
+        $manager->set('two-factor.app_required', '0');
+        $manager->flush();
+        $state = $start($at);
+        self::assertFalse($profile->complete($session, 'code', $state, $proof, 'wrong-password', $recovery[0], $ip, $at));
+        self::assertFalse($this->identities->hasIdentity($id));
+        $at = $at->modify('+30 seconds');
+        $state = $start($at);
+        self::assertFalse($profile->complete($session, 'code', $state, $proof, $password, null, $ip, $at));
+        self::assertFalse($this->identities->hasIdentity($id));
+
+        $at = $at->modify('+30 seconds');
+        $state = $start($at);
+        self::assertTrue($profile->complete($session, 'code', $state, $proof, $password, $recovery[0], $ip, $at));
+        self::assertSame(['enabled' => true, 'linked' => true], $profile->status($session, $at));
+        self::assertSame('local-factor@gmail.com', $this->db->fetchOne('SELECT email FROM symsvel_users WHERE id = ?', [$id]));
+        self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_access_tokens'));
+        self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_refresh_tokens'));
+        self::assertSame(3, $http->getRequestsCount());
+
+        $manager->set('google-login.enabled', '0');
+        $manager->flush();
+        $at = $at->modify('+30 seconds');
+        self::assertSame(['enabled' => false, 'linked' => true], $profile->status($session, $at));
+        self::assertFalse($profile->unlink($session, $password, $recovery[0], $ip, $at), 'A recovery code consumed by linking cannot unlink.');
+        self::assertTrue($this->identities->hasIdentity($id));
+        self::assertNotNull($access->verify($session, 'app', $at));
+        $at = $at->modify('+30 seconds');
+        self::assertTrue($profile->unlink($session, $password, $recovery[1], $ip, $at));
+        self::assertFalse($this->identities->hasIdentity($id));
+        self::assertTrue($this->identities->hasIdentity($other->id));
+        self::assertNull($access->verify($session, 'app', $at));
+        self::assertNull($access->verify($anotherSession->access->raw, 'app', $at));
+        self::assertNotNull($access->verify($otherSession->access->raw, 'app', $at));
+        $rotation = new TokenRotation($tokens, $factory, new RefreshTokenGuard(), $owners);
+        self::assertNull($rotation->rotate($refresh, 'app', $at)->pair);
+        self::assertNull($rotation->rotate($anotherSession->refresh->raw, 'app', $at)->pair);
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$id]));
+        self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_access_tokens'));
+        self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_refresh_tokens'));
+        self::assertSame(3, $http->getRequestsCount());
     }
 
     /** Independent RFC 6238 fixture, never used by production code. */
