@@ -386,7 +386,7 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$id]));
     }
 
-    private function realTwoFactorServices(): array
+    private function realTwoFactorServices(bool $withGdpr = false): array
     {
         $schema = new Schema();
         foreach (['20200101000900', '20261129110001'] as $version) {
@@ -408,6 +408,11 @@ final class GoogleAccountResolverTest extends TestCase
         $registry = new SettingRegistry([]);
         $registry->registerOwned(new GoogleLoginSettingProvider(), 'google-login', new SettingKeyQualifier());
         $registry->registerOwned(new TwoFactorSettingDefinitionProvider(), 'two-factor', new SettingKeyQualifier());
+        $requirements = null;
+        if ($withGdpr) {
+            $requirements = new \SymSvel\Module\Gdpr\Retention\AnonymizationRequirementRegistry([]);
+            $registry->registerOwned(new \SymSvel\Module\Gdpr\Settings\GdprSettingDefinitionProvider($requirements), 'gdpr', new SettingKeyQualifier());
+        }
         $manager = new SettingManager($registry, new SettingRepository($doctrine), $em, new SettingSecretCipher('settings-fixture-secret'));
         foreach (['enabled' => '1', 'client_id' => '123-abc.apps.googleusercontent.com', 'client_secret' => 'fixture-secret', 'registration_enabled' => '1'] as $key => $value) {
             $manager->set('google-login.'.$key, $value);
@@ -437,7 +442,7 @@ final class GoogleAccountResolverTest extends TestCase
         $auth = new AppBrowserSessionController($origin, $login, new TokenRotation($tokens, $factory, new RefreshTokenGuard(), $owners),
             new TokenLogout($tokens), new ExternalAppLogin($login, $providers));
 
-        return compact('manager', 'settings', 'attempts', 'verifier', 'http', 'owners', 'resolver', 'tokens', 'factory', 'issuer', 'factor', 'login', 'origin', 'google', 'auth');
+        return compact('manager', 'settings', 'attempts', 'verifier', 'http', 'owners', 'resolver', 'tokens', 'factory', 'issuer', 'factor', 'login', 'origin', 'google', 'auth', 'provider', 'requirements');
     }
 
     public function testHttpGoogleLoginWithRealTwoFactorAndRevokedPrimaryGrant(): void
@@ -600,6 +605,137 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_access_tokens'));
         self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_auth_refresh_tokens'));
         self::assertSame(3, $http->getRequestsCount());
+    }
+
+    public function testGdprAnonymizationErasesGoogleGrantAndNativeSecurityData(): void
+    {
+        $this->assertGdprErasure('anonymize');
+    }
+
+    public function testGdprPhysicalDeletionErasesGoogleGrantAndNativeSecurityData(): void
+    {
+        $this->assertGdprErasure('delete');
+    }
+
+    private function assertGdprErasure(string $mode): void
+    {
+        ['manager' => $manager, 'settings' => $settings, 'attempts' => $attempts, 'verifier' => $verifier,
+            'http' => $http, 'provider' => $provider, 'tokens' => $tokens, 'issuer' => $issuer, 'factor' => $factor,
+            'requirements' => $requirements] = $this->realTwoFactorServices(true);
+        $schema = new Schema();
+        \SymSvel\Module\Auth\Schema\EmailVerificationSchema::apply($schema);
+        \SymSvel\Module\Auth\Schema\PasswordResetSchema::apply($schema);
+        \SymSvel\Module\Auth\Schema\ProfileEmailChangeSchema::apply($schema);
+        \SymSvel\Module\Auth\Schema\AppInvitationSchema::apply($schema);
+        require_once dirname(__DIR__, 3).'/vendor/symsvel-framework/module-gdpr/Migration/Version20261128084501.php';
+        (new \DoctrineMigrations\Version20261128084501($this->db, new \Psr\Log\NullLogger()))->up($schema);
+        foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) $this->db->executeStatement($sql);
+
+        foreach (['gdpr.enabled' => '1', 'gdpr.inactivity_enabled' => '1', 'gdpr.inactivity_months' => '12',
+            'gdpr.inactivity_warning_days' => '7', 'gdpr.deletion_mode' => $mode] as $key => $value) {
+            $manager->set($key, $value);
+        }
+        $manager->flush();
+        $now = $this->now;
+        $activity = $now->modify('-13 months');
+        $subject = $this->login($this->identity('gdpr-owner', 'gdpr-owner@gmail.com'));
+        $other = $this->login($this->identity('gdpr-other', 'gdpr-other@gmail.com'));
+        self::assertNotNull($subject);
+        self::assertNotNull($other);
+        $this->db->update('symsvel_users', ['created_at' => $activity->format('Y-m-d H:i:s.u'), 'last_login' => null], ['id' => $subject->id]);
+        $configuration = $settings->current();
+        self::assertNotNull($configuration);
+        $proof = str_repeat('p', 43);
+        $attempt = $attempts->start($proof, $configuration->fingerprint(), '127.0.0.1', $now);
+        self::assertNotNull($attempt);
+        $verifier->claims = ['iss' => 'https://accounts.google.com', 'aud' => $configuration->clientId,
+            'nonce' => $attempt->authorization->nonce, 'sub' => 'gdpr-owner', 'iat' => $now->getTimestamp(),
+            'exp' => $now->getTimestamp() + 3600, 'email' => 'gdpr-owner@gmail.com', 'email_verified' => true];
+        $grant = $provider->redeem('fixture-code', $attempt->authorization->state, $proof, $now);
+        self::assertNotNull($grant);
+        self::assertEquals($subject, $grant->subject);
+        $challenge = $factor->beginExternal($grant, $now);
+        self::assertInstanceOf(SecondFactorChallenge::class, $challenge);
+        $otherChallenge = $factor->begin($other, $now);
+        self::assertNotNull($otherChallenge);
+        $pending = $attempts->start($proof, $configuration->fingerprint(), '127.0.0.2', $now, 'link', $subject->id);
+        $otherPending = $attempts->start($proof, $configuration->fingerprint(), '127.0.0.3', $now, 'link', $other->id);
+        self::assertNotNull($pending);
+        self::assertNotNull($otherPending);
+        $session = $issuer->issue($subject, $now);
+        $otherSession = $issuer->issue($other, $now);
+
+        $revoker = new TokenSessionRevoker($tokens);
+        $security = new \SymSvel\Module\Auth\Token\AppPrincipalSecurityData($this->db, [
+            new GoogleSecurityContributor($this->db), new \SymSvel\Module\TwoFactor\Service\TwoFactorSecurityData($this->db),
+        ]);
+        $owner = new \SymSvel\Module\Users\Gdpr\UserRetentionOwner(
+            new \SymSvel\Module\Users\Service\InactiveUsers($this->db),
+            new \SymSvel\Module\Users\Service\UserAnonymization($this->db, $revoker, $security));
+        $policy = new \SymSvel\Module\Gdpr\Retention\InactivityPolicy();
+        $cycles = new \SymSvel\Module\Gdpr\Retention\InactivityCycle(str_repeat('c', 32));
+        $notices = new \SymSvel\Module\Gdpr\Retention\InactivityNoticeRepository($this->db);
+        $config = new \SymSvel\Module\Gdpr\Settings\GdprConfiguration($manager, $requirements,
+            new \SymSvel\Module\Gdpr\Retention\PurgePolicy());
+        $loader = new \Twig\Loader\FilesystemLoader();
+        $loader->addPath(dirname(__DIR__, 3).'/vendor/symsvel-framework/module-gdpr/back/templates', 'Gdpr');
+        $renderer = new \SymSvel\Module\Gdpr\Mail\InactivityNoticeRenderer(
+            new \SymSvel\Module\Mails\Mail\RegisteredMailRenderer(
+                new \SymSvel\Module\Mails\Mail\MailTemplateRegistry([new \SymSvel\Module\Gdpr\Mail\GdprMailTemplateProvider()]),
+                new \Twig\Environment($loader)));
+        $mailer = $this->createMock(\Symfony\Component\Mailer\MailerInterface::class);
+        $mailer->expects(self::never())->method('send');
+        $dispatch = new \SymSvel\Module\Gdpr\Retention\InactivityNoticeDispatch($policy, $cycles, $notices, $config,
+            new \SymSvel\Module\Gdpr\Consent\TrustedConsentOrigin('https://app.example.test'), $renderer,
+            new \SymSvel\Module\Mails\Mail\ConfiguredMailSender(new \SymSvel\Module\Mails\Mail\MailSender($mailer), $manager));
+        $processor = new \SymSvel\Module\Gdpr\Retention\InactivityProcessor(
+            new \SymSvel\Module\Gdpr\Retention\AccountRetentionOwnerRegistry([$owner]),
+            new \SymSvel\Module\Gdpr\Retention\AccountErasureContributorRegistry($this->db, []),
+            $config, $policy, $cycles, $notices, $dispatch);
+        $cycle = $cycles->fingerprint($subject->id, 'gdpr-owner@gmail.com', $activity, 12, 7, $mode);
+        $sentAt = $now->modify('-8 days');
+        $notice = $notices->claim($subject->id, $cycle, $sentAt);
+        self::assertNotNull($notice);
+        self::assertTrue($notices->confirm($subject->id, $cycle, $notice, $sentAt));
+
+        // Even with confirmed notice and old activity, a live session blocks erasure.
+        self::assertSame(0, $processor->run($now, true)['counts']['treated']);
+        self::assertTrue($this->identities->hasIdentity($subject->id));
+        $revoker->revokeAll($subject, $now);
+        self::assertSame(1, $processor->run($now, false)['counts']['erase']);
+        self::assertTrue($this->identities->hasIdentity($subject->id));
+        $report = $processor->run($now, true);
+        self::assertSame(1, $report['counts']['treated']);
+        self::assertSame(0, $report['counts']['errors']);
+        self::assertNull($notices->find($subject->id, $cycle));
+
+        $row = $this->db->fetchAssociative('SELECT * FROM symsvel_users WHERE id = ?', [$subject->id]);
+        if ($mode === 'delete') {
+            self::assertFalse($row);
+        } else {
+            self::assertIsArray($row);
+            self::assertNotNull($row['anonymized_at']);
+            self::assertFalse((bool) $row['enabled']);
+            self::assertNull($row['email_verified_at']);
+            self::assertStringEndsWith('@example.invalid', $row['email']);
+        }
+        self::assertFalse($this->identities->hasIdentity($subject->id));
+        self::assertTrue($this->identities->hasIdentity($other->id));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$subject->id]));
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_google_login_attempts WHERE user_id = ?', [$other->id]));
+        foreach (['symsvel_2fa_accounts', 'symsvel_2fa_challenges', 'symsvel_auth_access_tokens', 'symsvel_auth_refresh_tokens'] as $table) {
+            self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM '.$table.' WHERE context = ? AND principal_id = ?', ['app', $subject->id]));
+            self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM '.$table.' WHERE context = ? AND principal_id = ?', ['app', $other->id]));
+        }
+        self::assertFalse($this->db->transactional(fn (): bool => $provider->allows($subject, $grant->reference, $now)));
+        self::assertNull($provider->redeem('fixture-code', $attempt->authorization->state, $proof, $now));
+        self::assertNull($attempts->consume($pending->authorization->state, $proof, $configuration->fingerprint(), $now, 'link', $subject->id));
+        self::assertNull($factor->complete('app', $challenge->challenge,
+            self::fixtureTotp((string) $challenge->totpSecret, $now->getTimestamp()), $now));
+        $access = new AccessTokenVerifier($tokens);
+        self::assertNull($access->verify($session->access->raw, 'app', $now));
+        self::assertNotNull($access->verify($otherSession->access->raw, 'app', $now));
+        self::assertSame(1, $http->getRequestsCount());
     }
 
     /** Independent RFC 6238 fixture, never used by production code. */
