@@ -92,3 +92,7 @@ FR/EN : la QA intégrée 46470155931 est verte (6/6) au commit `107896fad7cf9b6c
 FR : inscription Google réelle Choralys réussie le 1er décembre après ajout ciblé de phpseclib v3. Refaire installation vierge sans dépendance manuelle, inscription directe, reconnexion, association/dissociation et contrôles FR/EN. Le test cryptographique réel complète les doubles de transport.
 
 EN: real Google registration passed on Choralys on December 1 after targeted phpseclib v3 installation. Repeat on a clean install without manual dependencies, direct signup, sign-in, link/unlink and FR/EN checks. Real cryptographic verification complements transport doubles.
+
+FR : qualifier avec Users dev 9ba8652a600fd54a28310b6213a62bb33b5c5d52. Sur inscription Google vierge, le panneau Sécurité doit proposer la définition du premier mot de passe sans ancien mot de passe ni déconnexion préalable. Vérifier réception et usage unique du lien, révocation, connexion locale et dissociation ; aucune suppression du compte.
+
+EN: qualify with the Users dev revision above. A fresh Google signup must offer first-password setup in Security without an old password or prior logout. Check receipt and single-use of the link, revocation, local sign-in and unlink without account deletion.

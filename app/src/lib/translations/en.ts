@@ -16,8 +16,8 @@ export default {
   "disabled": "Google sign-in is currently disabled.",
   "link": "Link Google account",
   "unlink": "Unlink Google account",
-  "unlinkHelp": "A usable local password is required. If you signed up with Google, set one using Forgot password first. Unlinking signs you out of your SymSvel sessions.",
-  "unlinkFailed": "Could not unlink the Google account. Check your password and second factor, or reset your password.",
+  "unlinkHelp": "An application account password is required. If you do not have one yet, use Set my password in your profile Security panel. Unlinking signs you out of your SymSvel sessions.",
+  "unlinkFailed": "Could not unlink Google. Check your application account password and second factor, or request a recovery link in the Security panel.",
   "profileFailed": "Could not load Google sign-in settings.",
   "retry": "Retry"
 } as const;

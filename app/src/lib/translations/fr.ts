@@ -16,8 +16,8 @@ export default {
   "disabled": "La connexion Google est actuellement désactivée.",
   "link": "Associer un compte Google",
   "unlink": "Dissocier le compte Google",
-  "unlinkHelp": "Un mot de passe local utilisable est obligatoire. Si votre compte a été créé via Google, définissez-en un avec Mot de passe oublié. La dissociation ferme vos sessions SymSvel.",
-  "unlinkFailed": "Impossible de dissocier le compte Google. Vérifiez votre mot de passe et votre second facteur, ou réinitialisez votre mot de passe.",
+  "unlinkHelp": "Un mot de passe de l’application est obligatoire. Si vous n’en avez pas encore, utilisez Définir mon mot de passe dans le bloc Sécurité de votre profil. La dissociation ferme vos sessions SymSvel.",
+  "unlinkFailed": "Impossible de dissocier Google. Vérifiez le mot de passe de votre compte sur l’application et votre second facteur, ou demandez un lien de récupération dans le bloc Sécurité.",
   "profileFailed": "Impossible de charger les paramètres de connexion Google.",
   "retry": "Réessayer"
 } as const;

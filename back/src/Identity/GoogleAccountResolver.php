@@ -48,9 +48,9 @@ final readonly class GoogleAccountResolver
                     return $subject;
                 }
                 if (!$allowRegistration || !$identity->authoritativeEmail || $identity->email === null) return null;
-                // invite() creates the account with an unknown random credential.
+                // Users owns the distinct external-registration credential state.
                 // A duplicate email throws; never reuse or confirm that account.
-                $id = $this->users->invite($identity->email, $now);
+                $id = $this->users->createExternal($identity->email, $now);
                 $subject = new TokenSubject('app', $id);
                 if (!$this->mailboxes->confirmEmail($subject, hash('sha256', $identity->email), $now)
                     || !$this->status->lockActive($subject) || $configurationStillValid() !== true) {

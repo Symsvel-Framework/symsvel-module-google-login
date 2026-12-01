@@ -149,7 +149,8 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertNotNull($subject);
         $row = $this->db->fetchAssociative('SELECT * FROM symsvel_users WHERE id = ?', [$subject->id]);
         self::assertNotNull($row['email_verified_at']);
-        self::assertSame('argon2id', password_get_info($row['password_hash'])['algoName']);
+        self::assertSame(User::EXTERNAL_PENDING_PASSWORD, $row['password_hash']);
+        self::assertFalse(password_verify(User::EXTERNAL_PENDING_PASSWORD, $row['password_hash']));
         self::assertEquals($subject, $this->login($this->identity('A', 'changed@gmail.com'), false));
         self::assertNull($this->login($this->identity('B', 'first@gmail.com')));
         self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
@@ -163,7 +164,7 @@ final class GoogleAccountResolverTest extends TestCase
 
     public function testExplicitAssociationRequiresActiveAccountAndAuthorization(): void
     {
-        $id = $this->users->invite('existing@gmail.com', $this->now);
+        $id = $this->users->create('existing@gmail.com', 'local-password-123!', $this->now);
         $subject = new TokenSubject('app', $id);
         $identity = $this->identity('A', 'existing@gmail.com');
         self::assertNull($this->login($identity));
@@ -315,10 +316,9 @@ final class GoogleAccountResolverTest extends TestCase
         $manager->flush();
         $settings = new GoogleLoginSettings($manager, 'prod', 'https://app.example.test');
         $config = $settings->current();
-        $id = $this->users->invite('local@gmail.com', $this->now);
+        $id = $this->users->create('local@gmail.com', 'local-password', $this->now);
         $subject = new TokenSubject('app', $id);
         self::assertTrue($this->mailboxes->confirmEmail($subject, hash('sha256', 'local@gmail.com'), $this->now));
-        $this->db->update('symsvel_users', ['password_hash' => password_hash('local-password', PASSWORD_ARGON2ID)], ['id' => $id]);
         $other = $this->login($this->identity('other', 'other@gmail.com'));
         self::assertNotNull($other);
         // Actual Users password adapter, without its ORM identity map.
@@ -528,6 +528,52 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertSame(2, $countTokens());
         self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_users'));
         self::assertSame(4, $http->getRequestsCount());
+    }
+
+    public function testSocialRegistrationUsesNativeFirstPasswordRecoveryBeforeUnlink(): void
+    {
+        ['manager' => $manager, 'settings' => $settings, 'attempts' => $attempts, 'verifier' => $verifier,
+            'http' => $http, 'owners' => $owners, 'resolver' => $resolver, 'tokens' => $tokens,
+            'issuer' => $issuer, 'factor' => $factor, 'login' => $login] = $this->realTwoFactorServices();
+        $manager->set('two-factor.app_required', '0');
+        $manager->flush();
+        $identity = $this->identity('social-only', 'social-only@gmail.com');
+        $subject = $this->login($identity);
+        self::assertNotNull($subject);
+        $schema = new Schema();
+        \SymSvel\Module\Auth\Schema\PasswordResetSchema::apply($schema);
+        foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) $this->db->executeStatement($sql);
+
+        $session = $issuer->issue($subject, $this->now)->access->raw;
+        $access = new AccessTokenVerifier($tokens);
+        $confirmation = new AppCredentialConfirmation($access, $tokens, $owners,
+            new PasswordResetLimiter($this->db, str_repeat('k', 32)), [$factor]);
+        $profile = new GoogleProfile(new AuthenticatedTokenResolver($access, $owners), $confirmation, $tokens, $settings,
+            $attempts, new GoogleOidcClient($http, $verifier), $resolver, $this->identities, new GoogleSecurityContributor($this->db));
+        self::assertNull($login->login('app', 'social-only@gmail.com', User::EXTERNAL_PENDING_PASSWORD, $this->now));
+        self::assertFalse($profile->unlink($session, User::EXTERNAL_PENDING_PASSWORD, null, '127.0.0.1', $this->now));
+        self::assertTrue($this->identities->hasIdentity($subject->id));
+
+        // Simulate receipt of the actual one-time native reset token by the verified mailbox.
+        self::assertSame('social-only@gmail.com', $this->mailboxes->recoveryEmail($subject));
+        $resets = new \SymSvel\Module\Auth\Token\DbalPasswordResetStore($this->db);
+        $token = \SymSvel\Module\Auth\Token\PasswordResetToken::issue('app', $this->now);
+        $resets->save($subject, $token, $this->now);
+        $completion = new \SymSvel\Module\Auth\Identity\PasswordResetCompletion(
+            $this->db, $resets, new \SymSvel\Module\Auth\Identity\ContextPasswordResetIdentity([$this->mailboxes]), $tokens);
+        $password = 'First-local-password-123!';
+        $later = $this->now->modify('+30 seconds');
+        self::assertTrue($completion->complete('app', $token->raw, $password, $later));
+        self::assertFalse($completion->complete('app', $token->raw, $password, $later));
+        self::assertNull($access->verify($session, 'app', $later));
+        self::assertTrue($this->identities->hasIdentity($subject->id));
+        $newSession = $login->login('app', 'social-only@gmail.com', $password, $later);
+        self::assertInstanceOf(\SymSvel\Module\Auth\Token\TokenPair::class, $newSession);
+        self::assertTrue($profile->unlink($newSession->access->raw, $password, null, '127.0.0.1', $later));
+        self::assertFalse($this->identities->hasIdentity($subject->id));
+        self::assertNull($access->verify($newSession->access->raw, 'app', $later));
+        self::assertInstanceOf(\SymSvel\Module\Auth\Token\TokenPair::class,
+            $login->login('app', 'social-only@gmail.com', $password, $later));
     }
 
     public function testProfileAssociationWithRealFactorAndRevocationOfNativeSessions(): void

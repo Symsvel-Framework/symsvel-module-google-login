@@ -203,7 +203,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-users
-          ref: 8db13c589310232558252bd7877ba01540f405a3
+          ref: 9ba8652a600fd54a28310b6213a62bb33b5c5d52
           path: qualification-users
       - uses: actions/checkout@v4
         with:
