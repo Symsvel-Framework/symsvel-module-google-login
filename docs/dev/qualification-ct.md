@@ -86,3 +86,9 @@ Les références historiques ci-dessus sont conservées comme historique de qual
 Historical feature references above are evidence only. The new job resolves integrated dev dependencies, checks lock revisions and qualifies App and BO dictionary lifecycle. Real CT and catalog publication remain open. Technical migration diagnostics are English under accepted Back ADR 0012; interface text remains FR/EN.
 
 FR/EN : la QA intégrée 46470155931 est verte (6/6) au commit `107896fad7cf9b6ca44733cb6282d6a4240d4627`. Les diagnostics anglais de retrait sont contrôlés, conformément à l'ADR 0012 ; vérifier leur restitution et le rollback dans le CT CLI. / Integrated QA passed at the recorded commit. Verify the English technical refusal diagnostics and rollback during the CLI CT.
+
+## Régression du CT réel / Real CT regression
+
+FR : inscription Google réelle Choralys réussie le 1er décembre après ajout ciblé de phpseclib v3. Refaire installation vierge sans dépendance manuelle, inscription directe, reconnexion, association/dissociation et contrôles FR/EN. Le test cryptographique réel complète les doubles de transport.
+
+EN: real Google registration passed on Choralys on December 1 after targeted phpseclib v3 installation. Repeat on a clean install without manual dependencies, direct signup, sign-in, link/unlink and FR/EN checks. Real cryptographic verification complements transport doubles.

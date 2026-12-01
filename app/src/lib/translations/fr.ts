@@ -5,7 +5,7 @@ export default {
   "back": "Retour à la connexion",
   "title": "Connexion Google",
   "confirm": "Confirmez votre compte",
-  "password": "Mot de passe actuel",
+  "password": "Mot de passe de votre compte sur l’application (pas celui de Google)",
   "factor": "Code authentificateur ou de secours (si activé)",
   "submit": "Associer le compte Google",
   "linked": "Compte Google associé.",

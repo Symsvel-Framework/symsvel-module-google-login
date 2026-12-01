@@ -5,7 +5,7 @@ export default {
   "back": "Back to sign in",
   "title": "Google sign-in",
   "confirm": "Confirm your account",
-  "password": "Current password",
+  "password": "Your application account password (not your Google password)",
   "factor": "Authenticator or recovery code (if enabled)",
   "submit": "Link Google account",
   "linked": "Google account linked.",

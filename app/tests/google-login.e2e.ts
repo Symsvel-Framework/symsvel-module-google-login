@@ -166,7 +166,7 @@ test('profile links after local confirmation and unlinks even with Google disabl
   await expect(page).toHaveURL(origin + '/google-login/callback');
   expect(mock.counts().completeCalls).toBe(0);
   expect(await page.evaluate(storageKey => sessionStorage.getItem(storageKey), key)).toBeNull();
-  await page.getByLabel('Current password').fill('local-password');
+  await page.getByLabel('Your application account password (not your Google password)').fill('local-password');
   await page.getByLabel('Authenticator or recovery code (if enabled)').fill('123456');
   await page.getByRole('button', { name: 'Link Google account' }).click();
   await expect(page.getByRole('status')).toContainText('Google account linked.');
@@ -176,12 +176,12 @@ test('profile links after local confirmation and unlinks even with Google disabl
   await page.getByRole('link', { name: 'Back to profile' }).click();
   await expect(panel).toContainText('Google sign-in is currently disabled.');
   await panel.getByRole('button', { name: 'Unlink Google account' }).click();
-  await panel.getByLabel('Current password').fill('local-password');
+  await panel.getByLabel('Your application account password (not your Google password)').fill('local-password');
   await panel.getByRole('button', { name: 'Cancel' }).click();
   expect(mock.counts().unlinkCalls).toBe(0);
   await panel.getByRole('button', { name: 'Unlink Google account' }).click();
-  await expect(panel.getByLabel('Current password')).toHaveValue('');
-  await panel.getByLabel('Current password').fill('local-password');
+  await expect(panel.getByLabel('Your application account password (not your Google password)')).toHaveValue('');
+  await panel.getByLabel('Your application account password (not your Google password)').fill('local-password');
   await panel.getByRole('button', { name: 'Unlink Google account' }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(mock.counts()).toEqual({ externalCalls: 0, completeCalls: 1, unlinkCalls: 1, logoutCalls: 1 });
