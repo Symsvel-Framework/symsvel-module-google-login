@@ -449,7 +449,7 @@ final class GoogleAccountResolverTest extends TestCase
         $auth = new AppBrowserSessionController($origin, $login, new TokenRotation($tokens, $factory, new RefreshTokenGuard(), $owners),
             new TokenLogout($tokens), new ExternalAppLogin($login, $providers));
 
-        return compact('manager', 'settings', 'attempts', 'verifier', 'http', 'owners', 'resolver', 'tokens', 'factory', 'issuer', 'factor', 'login', 'origin', 'google', 'auth', 'provider', 'requirements');
+        return compact('em', 'manager', 'settings', 'attempts', 'verifier', 'http', 'owners', 'resolver', 'tokens', 'factory', 'issuer', 'factor', 'login', 'origin', 'google', 'auth', 'provider', 'requirements');
     }
 
     public function testHttpGoogleLoginWithRealTwoFactorAndRevokedPrimaryGrant(): void
@@ -534,7 +534,7 @@ final class GoogleAccountResolverTest extends TestCase
     {
         ['manager' => $manager, 'settings' => $settings, 'attempts' => $attempts, 'verifier' => $verifier,
             'http' => $http, 'owners' => $owners, 'resolver' => $resolver, 'tokens' => $tokens,
-            'issuer' => $issuer, 'factor' => $factor, 'login' => $login] = $this->realTwoFactorServices();
+            'issuer' => $issuer, 'factor' => $factor, 'login' => $login, 'em' => $em] = $this->realTwoFactorServices();
         $manager->set('two-factor.app_required', '0');
         $manager->flush();
         $identity = $this->identity('social-only', 'social-only@gmail.com');
@@ -567,6 +567,9 @@ final class GoogleAccountResolverTest extends TestCase
         self::assertFalse($completion->complete('app', $token->raw, $password, $later));
         self::assertNull($access->verify($session, 'app', $later));
         self::assertTrue($this->identities->hasIdentity($subject->id));
+        self::assertTrue(password_verify($password, (string) $this->db->fetchOne('SELECT password_hash FROM symsvel_users WHERE id = ?', [$subject->id])));
+        // DBAL reset and subsequent login are separate HTTP requests in production.
+        $em->clear();
         $newSession = $login->login('app', 'social-only@gmail.com', $password, $later);
         self::assertInstanceOf(\SymSvel\Module\Auth\Token\TokenPair::class, $newSession);
         self::assertTrue($profile->unlink($newSession->access->raw, $password, null, '127.0.0.1', $later));

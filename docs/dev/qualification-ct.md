@@ -96,3 +96,7 @@ EN: real Google registration passed on Choralys on December 1 after targeted php
 FR : qualifier avec Users dev 9ba8652a600fd54a28310b6213a62bb33b5c5d52. Sur inscription Google vierge, le panneau Sécurité doit proposer la définition du premier mot de passe sans ancien mot de passe ni déconnexion préalable. Vérifier réception et usage unique du lien, révocation, connexion locale et dissociation ; aucune suppression du compte.
 
 EN: qualify with the Users dev revision above. A fresh Google signup must offer first-password setup in Security without an old password or prior logout. Check receipt and single-use of the link, revocation, local sign-in and unlink without account deletion.
+
+FR : le scénario DBAL de récupération vérifie également le hash persisté et vide la carte d'identité ORM entre la récupération et la nouvelle connexion, comme entre deux requêtes HTTP. Aucun changement de garde d'authentification.
+
+EN: the recovery scenario checks the persisted hash and clears the ORM identity map between reset and subsequent login, modelling separate HTTP requests. Authentication guards remain unchanged.
