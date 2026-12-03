@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace SymSvel\Module\GoogleLogin\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use Composer\InstalledVersions;
+use Psr\Log\NullLogger;
+use SymSvel\Module\Documents\DocumentService;
+use SymSvel\Module\Documents\Persistence\DocumentRepository;
+use SymSvel\Module\Documents\Storage\StorageOperatorInterface;
+use SymSvel\Module\Documents\Storage\StorageUrlResolver;
+use SymSvel\Module\Users\Service\UserAvatarRelations;
 use SymSvel\Module\GoogleLogin\Tests\Support\IsolatedDatabase;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManager;
@@ -78,6 +85,7 @@ final class GoogleAccountResolverTest extends TestCase
     private GoogleIdentityStore $identities;
     private GoogleAccountResolver $resolver;
     private UserAdministration $users;
+    private UserAvatarRelations $avatars;
     private UserPasswordResetIdentity $mailboxes;
     private \DateTimeImmutable $now;
 
@@ -88,7 +96,13 @@ final class GoogleAccountResolverTest extends TestCase
         $schema = new Schema();
         AuthTokenSchema::apply($schema);
         PasswordResetLimitSchema::apply($schema);
-        foreach (['20200101000230', '20261115000002', '20261117000002', '20261127134501', '20261128101501'] as $version) {
+        $documentsPath = InstalledVersions::getInstallPath('symsvel-framework/module-documents');
+        foreach (['20261202120000', '20261202140000'] as $version) {
+            require_once $documentsPath.'/Migration/Version'.$version.'.php';
+            $class = 'DoctrineMigrations\\Version'.$version;
+            (new $class($this->db, new NullLogger()))->up($schema);
+        }
+        foreach (['20200101000230', '20261115000002', '20261117000002', '20261127134501', '20261128101501', '20261203160000'] as $version) {
             require_once dirname(__DIR__, 3).'/vendor/symsvel-framework/module-users/Migration/Version'.$version.'.php';
             $class = 'DoctrineMigrations\\Version'.$version;
             (new $class($this->db, new \Psr\Log\NullLogger()))->up($schema);
@@ -99,7 +113,13 @@ final class GoogleAccountResolverTest extends TestCase
             (new $class($this->db, new \Psr\Log\NullLogger()))->up($schema);
         }
         foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) $this->db->executeStatement($sql);
-        $this->users = new UserAdministration($this->db, new TokenSessionRevoker(new DbalTokenStore($this->db)));
+        $storage = $this->createMock(StorageOperatorInterface::class);
+        $storage->expects(self::never())->method('delete');
+        $this->avatars = new UserAvatarRelations($this->db, new DocumentService(
+            new DocumentRepository($this->db), $storage,
+            new StorageUrlResolver('', backendOrigin: 'https://api.example.test'),
+        ));
+        $this->users = new UserAdministration($this->db, new TokenSessionRevoker(new DbalTokenStore($this->db)), $this->avatars, new NullLogger());
         $this->mailboxes = new UserPasswordResetIdentity($this->db);
         $status = new class($this->db) implements TransactionalPrincipalStatus {
             public function __construct(private Connection $db) {}
@@ -727,7 +747,7 @@ final class GoogleAccountResolverTest extends TestCase
         ]);
         $owner = new \SymSvel\Module\Users\Gdpr\UserRetentionOwner(
             new \SymSvel\Module\Users\Service\InactiveUsers($this->db),
-            new \SymSvel\Module\Users\Service\UserAnonymization($this->db, $revoker, $security));
+            new \SymSvel\Module\Users\Service\UserAnonymization($this->db, $revoker, $security, $this->avatars, new NullLogger()));
         $policy = new \SymSvel\Module\Gdpr\Retention\InactivityPolicy();
         $cycles = new \SymSvel\Module\Gdpr\Retention\InactivityCycle(str_repeat('c', 32));
         $notices = new \SymSvel\Module\Gdpr\Retention\InactivityNoticeRepository($this->db);
