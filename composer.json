@@ -30,7 +30,9 @@
         "phpunit/phpunit": "^13.4",
         "symsvel-framework/module-two-factor": "dev-dev",
         "symsvel-framework/module-gdpr": "dev-dev",
-        "symsvel-framework/tooling": "dev-dev"
+        "symsvel-framework/tooling": "dev-dev",
+        "symsvel-framework/module-mails": "dev-dev",
+        "symsvel-framework/module-documents": "dev-dev"
     },
     "scripts": {
         "test": "phpunit -c back/phpunit.xml.dist",

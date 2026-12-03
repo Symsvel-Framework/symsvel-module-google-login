@@ -42,7 +42,11 @@ function checkResponse(\App\Kernel $kernel, string $path, string $origin, string
     $response = $kernel->handle($request, HttpKernelInterface::MAIN_REQUEST, false);
     try {
         requireCondition($response->getStatusCode() === $status, $path.' unexpected HTTP status '.$response->getStatusCode());
-        requireCondition(json_decode((string) $response->getContent(), true, 8, JSON_THROW_ON_ERROR) === $expected, $path.' unexpected JSON response');
+        $payload = json_decode((string) $response->getContent(), true, 8, JSON_THROW_ON_ERROR);
+        // Core adds the native maintenance snapshot to every API JSON object
+        // after Settings has confirmed the functional state.
+        requireCondition($response->headers->get('X-SymSvel-Maintenance') === 'false', $path.' missing inactive maintenance header');
+        requireCondition($payload === ['maintenance' => false] + $expected, $path.' unexpected JSON response: '.json_encode($payload, JSON_THROW_ON_ERROR));
         requireCondition($response->headers->hasCacheControlDirective('no-store'), $path.' missing no-store');
         requireCondition($response->headers->get('Referrer-Policy') === 'no-referrer', $path.' missing no-referrer');
     } finally {
