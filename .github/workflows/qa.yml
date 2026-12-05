@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-back
-          ref: 5b2a85f957d5a3c4089ff12968128326356da8e9
+          ref: 8bdedc8816aa867a5a0e6a04db20b4a88e80ae9d
           path: qualification-back
       - uses: actions/checkout@v4
         with:
@@ -207,12 +207,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-users
-          ref: caf3c9e3850509f4f2973b7836e2301f171c222e
+          ref: 54d4c105fa3f84565221529a9a8a9dab1366da6a
           path: qualification-users
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-documents
-          ref: 463e876ed12c0bb8c2b285be278c4ac8f84ea66d
+          ref: c1e5bea172da05d4249653d9412fc9dbb2ad70a0
           path: qualification-documents
       - uses: actions/checkout@v4
         with:
@@ -222,7 +222,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-tracking
-          ref: 1c6ea6fc85e46ac481a86741830b030acca44134
+          ref: 7dd407ddcf7026001add8eac3931c5b313173370
           path: qualification-tracking
       - uses: actions/setup-node@v4
         with:
