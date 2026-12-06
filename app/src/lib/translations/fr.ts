@@ -1,0 +1,23 @@
+export default {
+  "continue": "Continuer avec Google",
+  "connecting": "Connexion…",
+  "failed": "La connexion Google a échoué. Recommencez.",
+  "back": "Retour à la connexion",
+  "title": "Connexion Google",
+  "confirm": "Confirmez votre compte",
+  "password": "Mot de passe de votre compte sur l’application (pas celui de Google)",
+  "factor": "Code authentificateur ou de secours (si activé)",
+  "submit": "Associer le compte Google",
+  "linked": "Compte Google associé.",
+  "profile": "Retour au profil",
+  "cancelled": "Annuler",
+  "loading": "Chargement des paramètres de connexion Google…",
+  "notLinked": "Aucun compte Google associé.",
+  "disabled": "La connexion Google est actuellement désactivée.",
+  "link": "Associer un compte Google",
+  "unlink": "Dissocier le compte Google",
+  "unlinkHelp": "Un mot de passe de l’application est obligatoire. Si vous n’en avez pas encore, utilisez Définir mon mot de passe dans le bloc Sécurité de votre profil. La dissociation ferme vos sessions SymSvel.",
+  "unlinkFailed": "Impossible de dissocier Google. Vérifiez le mot de passe de votre compte sur l’application et votre second facteur, ou demandez un lien de récupération dans le bloc Sécurité.",
+  "profileFailed": "Impossible de charger les paramètres de connexion Google.",
+  "retry": "Réessayer"
+} as const;

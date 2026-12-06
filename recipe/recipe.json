@@ -16,7 +16,7 @@
                     "contents": [
                         "google-login:",
                         "    resource:",
-                        "        path: '@GoogleLoginBundle/src/Controller/'",
+                        "        path: '../../vendor/symsvel-framework/module-google-login/back/src/Controller/'",
                         "        namespace: SymSvel\\Module\\GoogleLogin\\Controller",
                         "    type: attribute",
                         ""

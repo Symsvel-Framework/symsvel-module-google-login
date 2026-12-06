@@ -1,0 +1,23 @@
+export default {
+  "continue": "Continue with Google",
+  "connecting": "Connecting…",
+  "failed": "Google sign-in could not be completed. Start again.",
+  "back": "Back to sign in",
+  "title": "Google sign-in",
+  "confirm": "Confirm your account",
+  "password": "Your application account password (not your Google password)",
+  "factor": "Authenticator or recovery code (if enabled)",
+  "submit": "Link Google account",
+  "linked": "Google account linked.",
+  "profile": "Back to profile",
+  "cancelled": "Cancel",
+  "loading": "Loading Google sign-in settings…",
+  "notLinked": "No Google account linked.",
+  "disabled": "Google sign-in is currently disabled.",
+  "link": "Link Google account",
+  "unlink": "Unlink Google account",
+  "unlinkHelp": "An application account password is required. If you do not have one yet, use Set my password in your profile Security panel. Unlinking signs you out of your SymSvel sessions.",
+  "unlinkFailed": "Could not unlink Google. Check your application account password and second factor, or request a recovery link in the Security panel.",
+  "profileFailed": "Could not load Google sign-in settings.",
+  "retry": "Retry"
+} as const;
