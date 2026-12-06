@@ -100,3 +100,9 @@ EN: qualify with the Users dev revision above. A fresh Google signup must offer 
 FR : le scénario DBAL de récupération vérifie également le hash persisté et vide la carte d'identité ORM entre la récupération et la nouvelle connexion, comme entre deux requêtes HTTP. Aucun changement de garde d'authentification.
 
 EN: the recovery scenario checks the persisted hash and clears the ORM identity map between reset and subsequent login, modelling separate HTTP requests. Authentication guards remain unchanged.
+
+## Promotion stable / Stable promotion (2026-12-06)
+
+FR : la qualification native de la branche de release utilise les tags stables publiés du socle, dont Auth 1.2.0, Users 1.2.0, TwoFactor 1.0.3, GDPR et Tracking 1.0.0. Chaque version et SHA du graphe est contrôlé dans composer.lock. Seul Google Login, candidat non publié, reste un dépôt path isolé `dev-dev` lié à son SHA exact ; le cycle de refus, retrait et réinstallation natifs reste obligatoire. La fixture dev historique reste inchangée sur dev. La CI et les CT stables restent à valider.
+
+EN: the release-branch native qualification uses published stable foundation tags and verifies each version and source SHA in composer.lock. Only the unpublished Google Login candidate uses an isolated `dev-dev` path repository at its exact SHA. Native refusal, removal and reinstall checks remain mandatory. The historical dev fixture remains unchanged on dev. Stable CI and crash tests are still required.
