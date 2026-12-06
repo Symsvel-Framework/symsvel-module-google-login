@@ -38,3 +38,9 @@ Ce dépôt est distribué sous [licence MIT](LICENSE). Le code peut être utilis
 SymSvel est un projet en cours de développement. Pour contribuer, proposer une amélioration ou échanger avec le mainteneur : **[xavier@xavier-tezza.fr](mailto:xavier@xavier-tezza.fr)**.
 
 SymSvel vous est utile et vous souhaitez me remercier ? **Offrez-moi une bière ! 🍺** (lien PayPal à compléter avant l'ouverture publique).
+
+## Promotion stable décembre 2026 / December 2026 stable promotion
+
+FR : les contraintes Composer stables minimales de cette promotion sont : `module-settings: ^1.0.3`, `module-auth: ^1.2`, `module-users: ^1.2`, `module-two-factor: ^1.0.3`, `module-gdpr: ^1.0`, `tooling: ^1.5`, `module-mails: ^1.1`, `module-documents: ^1.0`. Aucun contournement de stabilité : la CI doit résoudre les tags réels avant merge. Le canal dev est inchangé.
+
+EN: the minimum stable Composer constraints for this promotion are listed above. CI must resolve actual tags before merge; no stability bypass. The development channel is unchanged.

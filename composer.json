@@ -11,10 +11,10 @@
         "symfony/http-client": "^8.1",
         "doctrine/dbal": "^4.0",
         "doctrine/migrations": "^3.9",
-        "symsvel-framework/module-settings": "dev-dev",
+        "symsvel-framework/module-settings": "^1.0.3",
         "symfony/cache": "^8.1",
-        "symsvel-framework/module-auth": "dev-dev",
-        "symsvel-framework/module-users": "dev-dev"
+        "symsvel-framework/module-auth": "^1.2",
+        "symsvel-framework/module-users": "^1.2"
     },
     "autoload": {
         "psr-4": {
@@ -28,11 +28,11 @@
     },
     "require-dev": {
         "phpunit/phpunit": "^13.4",
-        "symsvel-framework/module-two-factor": "dev-dev",
-        "symsvel-framework/module-gdpr": "dev-dev",
-        "symsvel-framework/tooling": "dev-dev",
-        "symsvel-framework/module-mails": "dev-dev",
-        "symsvel-framework/module-documents": "dev-dev"
+        "symsvel-framework/module-two-factor": "^1.0.3",
+        "symsvel-framework/module-gdpr": "^1.0",
+        "symsvel-framework/tooling": "^1.5",
+        "symsvel-framework/module-mails": "^1.1",
+        "symsvel-framework/module-documents": "^1.0"
     },
     "scripts": {
         "test": "phpunit -c back/phpunit.xml.dist",
