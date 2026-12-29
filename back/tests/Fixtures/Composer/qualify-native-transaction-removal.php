@@ -11,7 +11,7 @@ $source = realpath(dirname(__DIR__, 4));
 if ($root === false || $source === false || basename($root) !== 'backend' ||
     !is_link($root.'/vendor/symsvel-framework/module-google-login') ||
     realpath($root.'/vendor/symsvel-framework/module-google-login') !== $source ||
-    getenv('APP_ENV') !== 'test' ||
+    getenv('APP_ENV') !== 'dev' ||
     getenv('DATABASE_URL') !== 'sqlite:///'.$root.'/var/qualification.sqlite' ||
     !is_file($root.'/var/qualification.sqlite') ||
     !is_file(dirname($root).'/app/package.json') ||

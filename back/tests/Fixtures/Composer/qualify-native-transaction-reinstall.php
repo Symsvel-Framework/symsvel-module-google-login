@@ -13,7 +13,7 @@ $package = 'symsvel-framework/module-google-login';
 if ($root === false || $source === false || basename($root) !== 'backend' ||
     !is_file($root.'/vendor/autoload.php') ||
     file_exists($root.'/vendor/'.$package) || is_link($root.'/vendor/'.$package) ||
-    getenv('APP_ENV') !== 'test' ||
+    getenv('APP_ENV') !== 'dev' ||
     getenv('DATABASE_URL') !== 'sqlite:///'.$root.'/var/qualification.sqlite' ||
     !is_file($root.'/var/qualification.sqlite') ||
     !is_file(dirname($root).'/app/package.json') ||

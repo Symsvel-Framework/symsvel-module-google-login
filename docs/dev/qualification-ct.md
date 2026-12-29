@@ -121,3 +121,7 @@ EN: the references below replace the previous CI and Composer fixture pins witho
 | symsvel-module-settings | `f157a6227cbe0da942124cd087d20da57e2a0988` |
 | symsvel-module-two-factor | `2f4bcaac0179262a1417ef03dd2b9e39928affce` |
 | symsvel-tooling | `47982a56dd2b2490621876a6f0d8d7085f74377d` |
+
+FR : les transactions de qualification (refus, retrait, réinstallation) s'exécutent désormais sous `APP_ENV=dev` sur le même fichier SQLite jetable explicitement configuré ; les scénarios HTTP restent sous `APP_ENV=test`. Tooling refuse les checkpoints hors `dev` avant toute mutation. La fixture respecte ce contrat, sans assouplissement de la garde ni des assertions de rollback.
+
+EN: qualification transactions (refusal, removal, reinstall) now run under `APP_ENV=dev` on the same explicitly configured disposable SQLite file; HTTP scenarios still run under `APP_ENV=test`. Tooling rejects checkpoints outside `dev` before mutation. The fixture follows that contract without weakening the guard or rollback assertions.

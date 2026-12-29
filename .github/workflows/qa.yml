@@ -180,6 +180,8 @@ jobs:
           (cd "$workspace/bo" && PUBLIC_API_URL=http://localhost:4173 npm ci --no-audit --no-fund && PUBLIC_API_URL=http://localhost:4173 npm run check && PUBLIC_API_URL=http://localhost:4173 npm run build)
           command -v sqlite3 || (sudo apt-get update -qq && sudo apt-get install -y sqlite3)
           printf 'DATABASE_URL="%s"\n' "$DATABASE_URL" > "$target/.env.local"
+          # Tooling authorizes checkpoints only in the development environment.
+          export APP_ENV=dev
           php back/tests/Fixtures/Composer/qualify-native-transaction-refusal.php "$target"
           php back/tests/Fixtures/Composer/qualify-native-transaction-removal.php "$target"
           (
@@ -189,6 +191,7 @@ jobs:
           php -r '$routes = json_decode(file_get_contents($argv[1]), true, 32, JSON_THROW_ON_ERROR); foreach (array_keys($routes) as $name) { if (str_starts_with($name, "symsvel_google_")) { throw new RuntimeException("Google route survived removal: ".$name); } }' "$workspace/routes-after-removal.json"
           (cd "$workspace/app" && PUBLIC_API_URL=http://localhost:4173 npm run check && PUBLIC_API_URL=http://localhost:4173 npm run build)
           php back/tests/Fixtures/Composer/qualify-native-transaction-reinstall.php "$target"
+          export APP_ENV=test
           php back/tests/Fixtures/Composer/qualify-native-resolution.php "$target" --verify "$head"
           php back/tests/Fixtures/Composer/qualify-native-http.php "$target"
           php back/tests/Fixtures/Composer/qualify-native-app.php "$target"
