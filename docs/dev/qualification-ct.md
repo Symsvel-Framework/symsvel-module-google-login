@@ -100,3 +100,24 @@ EN: qualify with the Users dev revision above. A fresh Google signup must offer 
 FR : le scénario DBAL de récupération vérifie également le hash persisté et vide la carte d'identité ORM entre la récupération et la nouvelle connexion, comme entre deux requêtes HTTP. Aucun changement de garde d'authentification.
 
 EN: the recovery scenario checks the persisted hash and clears the ORM identity map between reset and subsequent login, modelling separate HTTP requests. Authentication guards remain unchanged.
+
+## Requalification du socle dev / Dev baseline requalification (2026-12-29)
+
+FR : les références ci-dessous remplacent les anciennes références de qualification dans la CI et la fixture Composer, sans changer les contrats OAuth ni le code métier. Les anciennes références de ce guide restent des preuves historiques, pas des instructions pour un nouvel assemblage. Les nouveaux SHA sont des cibles à qualifier : attendre la CI de ce module et des dépendances, puis les CT locaux. Aucune publication Flex/Satis ni activation en production.
+
+EN: the references below replace the previous CI and Composer fixture pins without changing OAuth contracts or runtime code. Older references in this guide are historical evidence, not instructions for a new assembly. These SHAs are qualification targets: wait for the module and dependency CI, then local crash tests. No Flex/Satis publication or production activation.
+
+| Dépôt / Repository | SHA cible / Target SHA |
+|---|---|
+| symsvel-back | `40d874c81d0f2683333d9b4dce25294816709631` |
+| symsvel-app | `9fca5a6be1145ada0982c87830f3f1cf6d0628a0` |
+| symsvel-bo | `df802b61f9dfd52ddb7127a835be4484d779507a` |
+| symsvel-module-users | `544a3058f7fcb680346267b260ad469207978d88` |
+| symsvel-module-documents | `7f8bf91bf8411a60dc1fa656af266868aefd2e85` |
+| symsvel-module-gdpr | `4b3a803f23f8a8b397284b9d79e71564b4f89f9f` |
+| symsvel-module-tracking | `9ab92ec03844c56e1ed37bfa9d68d926a40552bb` |
+| symsvel-module-mails | `fb52679c4ebddce06001eae4c80cebd28af76e41` |
+| symsvel-module-auth | `1a7da018e4834f587a13f7b4afc0157b0a2b8dc3` |
+| symsvel-module-settings | `f157a6227cbe0da942124cd087d20da57e2a0988` |
+| symsvel-module-two-factor | `2f4bcaac0179262a1417ef03dd2b9e39928affce` |
+| symsvel-tooling | `47982a56dd2b2490621876a6f0d8d7085f74377d` |

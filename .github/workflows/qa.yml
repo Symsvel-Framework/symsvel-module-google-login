@@ -97,17 +97,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-back
-          ref: 8bdedc8816aa867a5a0e6a04db20b4a88e80ae9d
+          ref: 40d874c81d0f2683333d9b4dce25294816709631
           path: qualification-back
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-app
-          ref: 0b11b915d1fd3ebf87b9237e02aca0c4a2c92960
+          ref: 9fca5a6be1145ada0982c87830f3f1cf6d0628a0
           path: qualification-app
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-bo
-          ref: 06956fdfd3932fe2a03d6714349ff3bc0990c7a0
+          ref: df802b61f9dfd52ddb7127a835be4484d779507a
           path: qualification-bo
       - uses: actions/setup-node@v4
         with:
@@ -202,27 +202,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-app
-          ref: 0b11b915d1fd3ebf87b9237e02aca0c4a2c92960
+          ref: 9fca5a6be1145ada0982c87830f3f1cf6d0628a0
           path: assembled-app
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-users
-          ref: 54d4c105fa3f84565221529a9a8a9dab1366da6a
+          ref: 544a3058f7fcb680346267b260ad469207978d88
           path: qualification-users
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-documents
-          ref: c1e5bea172da05d4249653d9412fc9dbb2ad70a0
+          ref: 7f8bf91bf8411a60dc1fa656af266868aefd2e85
           path: qualification-documents
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-gdpr
-          ref: 83eaf8424c885baf8be30d26933eb91cd1af39a9
+          ref: 4b3a803f23f8a8b397284b9d79e71564b4f89f9f
           path: qualification-gdpr
       - uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-tracking
-          ref: 7dd407ddcf7026001add8eac3931c5b313173370
+          ref: 9ab92ec03844c56e1ed37bfa9d68d926a40552bb
           path: qualification-tracking
       - uses: actions/setup-node@v4
         with:

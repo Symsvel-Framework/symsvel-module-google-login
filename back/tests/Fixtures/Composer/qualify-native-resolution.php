@@ -15,15 +15,15 @@ if ($source === false || $target === false || $source === $target ||
 }
 
 $pins = [
-    'module-documents' => ['dev-dev', 'c1e5bea172da05d4249653d9412fc9dbb2ad70a0'],
-    'module-mails' => ['dev-dev', 'e1d0fb0a7c493e9dbae630dccddd1b9fea2a1d4d'],
-    'module-auth' => ['dev-dev', '3828fb996af9d09decdf7f5643ca1eeeac3057ad'],
-    'module-settings' => ['dev-dev', '4d2234807fb2db21aeacfc0559fe8f40c100fbf9'],
-    'module-two-factor' => ['dev-dev', '632d40d52ff4887f590a64bb238a3161c8d9aa84'],
-    'module-users' => ['dev-dev', '54d4c105fa3f84565221529a9a8a9dab1366da6a'],
-    'module-gdpr' => ['dev-dev', '83eaf8424c885baf8be30d26933eb91cd1af39a9'],
-    'module-tracking' => ['dev-dev', '7dd407ddcf7026001add8eac3931c5b313173370'],
-    'tooling' => ['dev-dev', 'ce36d94ab63620485952aad8e9c362fecdbbb13b'],
+    'module-documents' => ['dev-dev', '7f8bf91bf8411a60dc1fa656af266868aefd2e85'],
+    'module-mails' => ['dev-dev', 'fb52679c4ebddce06001eae4c80cebd28af76e41'],
+    'module-auth' => ['dev-dev', '1a7da018e4834f587a13f7b4afc0157b0a2b8dc3'],
+    'module-settings' => ['dev-dev', 'f157a6227cbe0da942124cd087d20da57e2a0988'],
+    'module-two-factor' => ['dev-dev', '2f4bcaac0179262a1417ef03dd2b9e39928affce'],
+    'module-users' => ['dev-dev', '544a3058f7fcb680346267b260ad469207978d88'],
+    'module-gdpr' => ['dev-dev', '4b3a803f23f8a8b397284b9d79e71564b4f89f9f'],
+    'module-tracking' => ['dev-dev', '9ab92ec03844c56e1ed37bfa9d68d926a40552bb'],
+    'tooling' => ['dev-dev', '47982a56dd2b2490621876a6f0d8d7085f74377d'],
 ];
 $manifest = json_decode((string) file_get_contents($target.'/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 $google = 'symsvel-framework/module-google-login';
